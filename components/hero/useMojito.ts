@@ -2,24 +2,46 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 
 /* Everything below is in pixels of the 1280 x 717 hero art. */
 export const BOX = { x: 517, y: 250, w: 160, h: 252 };
+const LEFT = 523;
+const RIGHT = 672;
+const MIDDLE = 597;
 const TOP = 256;
 const SURFACE = 283;
 const FLOOR = 496;
+/** Nothing covers the drink to the left of this line. */
+const OPEN = 574;
 
 /** Visible liquid only: inside the glass wall, around the four fingers, below the rim. */
 const LIQUID =
-  "M527 258 H650 L640 279 L621 287 Q611 293 612 304 Q615 319 630 319 L669 310 V311 L628 325 Q599 336 587 352 Q583 367 601 376 Q622 376 669 351 V361 L606 383 Q590 391 591 402 Q596 416 612 414 L669 398 V405 L628 414 Q613 422 616 432 Q622 441 640 439 L669 434 V462 Q666 490 597 493 Q528 490 527 462 Z";
+  "M527 258 H653 L649 269 L640 279 L621 287 Q611 293 612 304 Q615 319 630 319 L669 310 V311 L628 325 Q599 336 587 352 Q583 367 601 376 Q622 376 669 351 V361 L606 383 Q590 391 591 402 Q596 416 612 414 L669 398 V405 L628 414 Q613 422 616 432 Q622 441 640 439 L669 434 V462 Q666 490 597 493 Q528 490 527 462 Z";
 /** The metal straw where it stands clear of the liquid. */
 const STRAW = "M603 288 L619 288 L628 250 L610 250 Z";
+/** The hand, drawn a little generously. Its pixels must never be dragged into the drink. */
+const HAND = "M676 254 L640 272 L614 284 Q604 300 612 318 L624 324 Q590 336 580 352 Q576 372 598 382 Q582 394 584 406 Q590 420 612 420 Q606 430 610 438 Q622 448 676 440 Z";
 
-const FREQ = [2.7, 4.6];
-const DECAY = 5.4;
-const MAX = 1.35;
+/** Three standing waves: a side-to-side tilt, a bowl, and a short ripple. */
+const FREQ = [2.6, 4.4, 6.6];
+const PUSH = [1, 0.9, 0.85];
+const MAX = 1.3;
+/** Loose for the first swings, then firmer, so it reads clearly and still rests by about 900ms. */
+const damping = (age: number) => 2.9 + 10 * Math.min(1, Math.max(0, (age - 0.3) / 0.35));
 
-type Bubble = { x: number; y: number; r: number; v: number; age: number; life: number; wobble: number };
+type Bubble = { x: number; from: number; r: number; age: number; life: number; wobble: number };
+type State = {
+  x: number[];
+  v: number[];
+  cubes: { x: number; v: number }[];
+  kicks: { at: number; i: number }[];
+  bubbles: Bubble[];
+  last: number;
+  hit: number;
+  seed: number;
+};
+
+const cubeFreq = (i: number) => 5 + ((i * 3) % 7) * 0.28;
 
 /**
- * One click adds energy to two damped springs. The springs bend the pixels of the
+ * One click adds energy to a few damped springs. The springs bend the pixels of the
  * photographed drink itself, so the picture is untouched once they come to rest.
  */
 export function useMojito(
@@ -29,88 +51,164 @@ export function useMojito(
   markers: RefObject<HTMLElement | null>,
 ) {
   const frame = useRef(0);
-  /** The same file without srcset scaling, so source coordinates are real pixels. */
-  const source = useRef<HTMLImageElement | null>(null);
-  const state = useRef({ x: [0, 0], v: [0, 0], bubbles: [] as Bubble[], last: 0, seed: 1 });
+  /** The drink with the fingers taken out, so a wave can move behind them. */
+  const plate = useRef<HTMLCanvasElement | null>(null);
+  const warp = useRef<HTMLCanvasElement | null>(null);
+  const state = useRef<State>({
+    x: [0, 0, 0],
+    v: [0, 0, 0],
+    cubes: Array.from({ length: 7 }, () => ({ x: 0, v: 0 })),
+    kicks: [],
+    bubbles: [],
+    last: 0,
+    hit: 0,
+    seed: 1,
+  });
 
   const tick = useCallback(
     (now: number) => {
       const st = state.current;
       const cv = canvas.current;
-      const img = source.current;
       const ctx = cv?.getContext("2d");
+      const source = plate.current;
+      const mid = warp.current;
+      const mctx = mid?.getContext("2d");
       frame.current = 0;
-      if (!cv || !img || !ctx) return;
+      if (!cv || !ctx || !source || !mid || !mctx) return;
 
-      const elapsed = Math.min(0.05, (now - st.last) / 1000);
+      const elapsed = Math.min(0.05, Math.max(0, now - st.last) / 1000);
       st.last = now;
-      const steps = Math.max(1, Math.ceil(elapsed / 0.004));
+      st.kicks = st.kicks.filter((kick) => {
+        if (kick.at > now) return true;
+        const w = cubeFreq(kick.i) * 6.283;
+        const cube = st.cubes[kick.i];
+        cube.v = (cube.v < 0 ? -1 : 1) * Math.min(MAX * w, Math.abs(cube.v) + w);
+        return false;
+      });
+      const steps = Math.max(1, Math.ceil(elapsed / 0.003));
       const dt = elapsed / steps;
+      const drag = damping((now - st.hit) / 1000);
       for (let n = 0; n < steps; n++) {
-        for (let i = 0; i < 2; i++) {
-          const w = FREQ[i] * Math.PI * 2;
-          st.v[i] += (-w * w * st.x[i] - 2 * DECAY * st.v[i]) * dt;
+        for (let i = 0; i < 3; i++) {
+          const w = FREQ[i] * 6.283;
+          st.v[i] += (-w * w * st.x[i] - 2 * drag * st.v[i]) * dt;
           st.x[i] += st.v[i] * dt;
         }
+        st.cubes.forEach((cube, i) => {
+          const w = cubeFreq(i) * 6.283;
+          cube.v += (-w * w * cube.x - 2 * (drag + 0.8) * cube.v) * dt;
+          cube.x += cube.v * dt;
+        });
       }
-      const energy = Math.hypot(st.x[0], st.v[0] / (FREQ[0] * 6.283)) + Math.hypot(st.x[1], st.v[1] / (FREQ[1] * 6.283)) * 0.6;
-      st.bubbles = st.bubbles.filter((b) => (b.age += elapsed) < b.life && b.y > SURFACE + 6);
+      const size = (x: number, v: number, f: number) => Math.hypot(x, v / (f * 6.283));
+      const energy = Math.max(...FREQ.map((f, i) => size(st.x[i], st.v[i], f)));
+      const rattle = Math.max(...st.cubes.map((cube, i) => size(cube.x, cube.v, cubeFreq(i))));
+      st.bubbles.forEach((b) => (b.age += elapsed));
+      st.bubbles = st.bubbles.filter((b) => b.age < b.life + 0.11);
 
       const items = markers.current?.querySelectorAll<HTMLElement>("[data-cube]");
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, cv.width, cv.height);
-      if (energy < 0.012 && st.bubbles.length === 0) {
-        st.x = [0, 0];
-        st.v = [0, 0];
+      if (energy < 0.012 && rattle < 0.02 && !st.bubbles.length && !st.kicks.length) {
+        st.x.fill(0);
+        st.v.fill(0);
+        st.cubes.forEach((cube) => (cube.x = cube.v = 0));
         items?.forEach((el) => (el.style.transform = ""));
         return;
       }
 
       items?.forEach((el, i) => {
+        const { x } = st.cubes[i];
         const side = i % 2 ? 1 : -1;
-        const share = 0.75 + (i % 3) * 0.2;
-        el.style.transform = `translate(${(st.x[1] * 2.4 * share * side).toFixed(2)}px, ${(st.x[0] * 1.8 * share).toFixed(2)}px) rotate(${(st.x[1] * 7 * share * side).toFixed(2)}deg)`;
+        el.style.transform = `translate(${(x * 5.5 * side).toFixed(2)}px, ${(x * (i % 3 === 0 ? -3.5 : 2.5)).toFixed(2)}px) rotate(${(x * 17 * side).toFixed(2)}deg)`;
       });
 
-      const k = cv.width / BOX.w;
-      const src = img.naturalWidth / 1280;
+      // Surface height at a point across the glass; it may climb toward the rim but not over it.
       const wave = (px: number) => {
-        const u = (px - 597) / 73;
-        return st.x[0] * u * 14 + st.x[1] * Math.cos(u * Math.PI) * 5.5;
+        const u = (px - MIDDLE) / 73;
+        const d = st.x[0] * u * 31 + st.x[1] * Math.cos(u * Math.PI) * 9 + st.x[2] * Math.sin(u * Math.PI * 2.4) * 6;
+        return d < -12 ? -12 - 12 * Math.tanh((-d - 12) / 12) : d;
       };
+      const k = cv.width / BOX.w;
+      const col = 2 / k;
+      const src = source.width / BOX.w;
+      const sx = (px: number) => (px - BOX.x) * src;
+      const sy = (py: number) => (py - BOX.y) * src;
+
+      // First pass lifts and drops whole columns, so the surface tilts and ripples.
+      mctx.setTransform(k, 0, 0, k, -BOX.x * k, -BOX.y * k);
+      mctx.clearRect(BOX.x, BOX.y, BOX.w, BOX.h);
+      for (let px = LEFT; px < RIGHT; px += col) {
+        const d = wave(px + col / 2);
+        mctx.drawImage(source, sx(px), sy(TOP), col * src, (SURFACE - TOP) * src, px, TOP, col + 0.4 / k, SURFACE - TOP + d + 0.4);
+        mctx.drawImage(source, sx(px), sy(SURFACE), col * src, (FLOOR - SURFACE) * src, px, SURFACE + d, col + 0.4 / k, FLOOR - SURFACE - d);
+      }
+
       ctx.setTransform(k, 0, 0, k, -BOX.x * k, -BOX.y * k);
-      ctx.globalAlpha = Math.min(1, energy / 0.16);
+      ctx.globalAlpha = Math.min(1, energy / 0.14);
       ctx.save();
       const region = new Path2D(LIQUID);
       region.addPath(new Path2D(STRAW));
       ctx.clip(region, "evenodd");
 
-      const col = 2 / k;
-      for (let px = 524; px < 671; px += col) {
-        const d = wave(px);
-        ctx.drawImage(img, px * src, TOP * src, col * src, (SURFACE - TOP) * src, px, TOP, col + 0.35 / k, SURFACE - TOP + d);
-        ctx.drawImage(img, px * src, SURFACE * src, col * src, (FLOOR - SURFACE) * src, px, SURFACE + d, col + 0.35 / k, FLOOR - SURFACE - d);
+      // Second pass leans the rows sideways, which carries the ice along. The glass walls stay put.
+      const mx = (px: number) => (px - BOX.x) * k;
+      for (let py = TOP; py < FLOOR; py += col) {
+        const s = Math.max(0, (py - SURFACE) / (FLOOR - SURFACE));
+        const dx = -st.x[0] * 15 * Math.sin(Math.PI * Math.min(1, s * 0.9 + 0.12)) + st.x[1] * 5 * Math.sin(Math.PI * 2 * s);
+        const row = (py - BOX.y) * k;
+        ctx.drawImage(mid, mx(LEFT), row, (MIDDLE - LEFT) * k, 2, LEFT, py, MIDDLE - LEFT + dx, col + 0.4 / k);
+        ctx.drawImage(mid, mx(MIDDLE), row, (RIGHT - MIDDLE) * k, 2, MIDDLE + dx - 0.3, py, RIGHT - MIDDLE - dx + 0.3, col + 0.4 / k);
       }
 
-      ctx.globalAlpha = Math.min(1, energy * 1.2);
+      const loud = Math.min(1, energy * 1.5);
+      // Where the drink has dropped away the glass above it reads darker, and wet.
+      ctx.globalAlpha = loud;
       ctx.beginPath();
-      for (let px = 524; px <= 671; px += 3) ctx.lineTo(px, SURFACE + 3 + wave(px));
-      ctx.strokeStyle = "rgba(214,255,206,0.5)";
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
+      ctx.moveTo(LEFT, TOP);
+      for (let px = LEFT; px <= RIGHT; px += 3) ctx.lineTo(px, SURFACE + wave(px));
+      ctx.lineTo(RIGHT, TOP);
+      ctx.closePath();
+      const drained = ctx.createLinearGradient(0, TOP + 4, 0, SURFACE + 14);
+      drained.addColorStop(0, "rgba(6,20,11,0)");
+      drained.addColorStop(1, "rgba(6,20,11,0.46)");
+      ctx.fillStyle = drained;
+      ctx.fill();
+      for (const [offset, width, tone] of [[2.6, 5, "rgba(124,255,107,0.42)"], [0.8, 1.7, "rgba(232,255,226,0.88)"]] as const) {
+        ctx.beginPath();
+        for (let px = LEFT; px <= RIGHT; px += 3) ctx.lineTo(px, SURFACE + wave(px) + offset);
+        ctx.strokeStyle = tone;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      }
 
       for (const b of st.bubbles) {
-        b.y -= b.v * elapsed;
-        const fade = Math.sin((b.age / b.life) * Math.PI);
-        const x = b.x + Math.sin(b.age * 14 + b.wobble) * 1.4;
-        ctx.globalAlpha = fade * 0.95;
+        if (b.age < 0) continue;
+        const top = SURFACE + wave(b.x) + 2;
+        const rise = Math.min(1, b.age / b.life);
+        const y = b.from + (top - b.from) * rise ** 1.35;
+        const x = b.x + Math.sin(b.age * 15 + b.wobble) * (1 + b.r * 0.35) * (1 - rise * 0.5);
+        const burst = Math.max(0, (b.age - b.life) / 0.11);
+        ctx.globalAlpha = burst ? (1 - burst) * 0.9 : Math.min(1, b.age / 0.07);
+        const r = b.r * (0.72 + 0.28 * rise) * (1 + burst * 1.5);
         ctx.beginPath();
-        ctx.arc(x, b.y, b.r, 0, 6.2832);
-        ctx.fillStyle = "rgba(206,255,198,0.36)";
-        ctx.fill();
-        ctx.lineWidth = 0.55;
-        ctx.strokeStyle = "rgba(232,255,228,0.85)";
+        ctx.arc(x, y, r, 0, 6.2832);
+        if (!burst) {
+          ctx.fillStyle = "rgba(214,255,206,0.24)";
+          ctx.fill();
+        }
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "rgba(7,54,18,0.5)";
         ctx.stroke();
+        ctx.lineWidth = 0.75;
+        ctx.strokeStyle = "rgba(240,255,236,0.92)";
+        ctx.stroke();
+        if (!burst && b.r > 2) {
+          ctx.beginPath();
+          ctx.arc(x - r * 0.35, y - r * 0.38, r * 0.2, 0, 6.2832);
+          ctx.fillStyle = "rgba(255,255,255,0.9)";
+          ctx.fill();
+        }
       }
       ctx.restore();
       frame.current = requestAnimationFrame(tick);
@@ -124,58 +222,77 @@ export function useMojito(
       glow.current?.animate([{ opacity: 0 }, { opacity: 0.55 }, { opacity: 0 }], { duration: 700, easing: "ease-in-out" });
       return;
     }
-    if (!cv || !source.current?.naturalWidth) return;
+    if (!cv || !plate.current) return;
     const width = Math.round(cv.clientWidth * Math.min(window.devicePixelRatio || 1, 2));
-    if (cv.width !== width) {
+    if (cv.width !== width || !warp.current) {
       cv.width = width;
       cv.height = Math.round((width * BOX.h) / BOX.w);
+      warp.current = Object.assign(document.createElement("canvas"), { width: cv.width, height: cv.height });
     }
     const st = state.current;
+    const now = performance.now();
+    st.hit = now;
     const rand = () => {
       st.seed = (st.seed * 16807) % 2147483647;
       return st.seed / 2147483647;
     };
     // Push the way the drink is already moving, up to a ceiling, so repeat clicks add up without a jump.
-    [1, 0.8].forEach((push, i) => {
-      const w = FREQ[i] * Math.PI * 2;
-      const dir = st.v[i] < 0 ? -1 : 1;
-      const speed = Math.min(MAX * w, Math.abs(st.v[i]) + push * w);
-      st.v[i] = dir * speed;
+    FREQ.forEach((f, i) => {
+      const w = f * 6.283;
+      st.v[i] = (st.v[i] < 0 ? -1 : 1) * Math.min(MAX * w, Math.abs(st.v[i]) + PUSH[i] * w);
     });
-    for (let i = 0; i < 22 && st.bubbles.length < 48; i++) {
+    st.cubes.forEach((_, i) => st.kicks.push({ at: now + i * 22, i }));
+    for (let i = 0; i < 32 && st.bubbles.length < 72; i++) {
+      const big = rand();
       st.bubbles.push({
-        x: 534 + rand() * (rand() > 0.7 ? 125 : 56),
-        y: 360 + rand() * 122,
-        r: 1.1 + rand() ** 2 * 2.6,
-        v: 90 + rand() * 120,
+        x: rand() < 0.62 ? 533 + rand() * 58 : 592 + rand() * 72,
+        from: 345 + rand() * 138,
+        r: 1.2 + big ** 2 * 4.4,
         age: -rand() * 0.12,
-        life: 0.5 + rand() * 0.28,
+        life: 0.42 + rand() * 0.2 + (1 - big) * 0.06,
         wobble: rand() * 6,
       });
     }
     if (!frame.current) {
-      st.last = performance.now();
+      st.last = now;
       frame.current = requestAnimationFrame(tick);
     }
   }, [canvas, glow, tick]);
 
   useEffect(() => {
     const shown = image.current;
-    const copy = () => {
+    const prepare = async () => {
       if (!shown?.currentSrc) return;
+      // Loaded again without srcset scaling, so source coordinates are real pixels.
       const plain = new window.Image();
       plain.src = shown.currentSrc;
-      plain.decode().then(
-        () => (source.current = plain),
-        () => {},
-      );
+      try {
+        await plain.decode();
+      } catch {
+        return;
+      }
+      const s = plain.naturalWidth / 1280;
+      const cv = Object.assign(document.createElement("canvas"), { width: Math.round(BOX.w * s), height: Math.round(BOX.h * s) });
+      const ctx = cv.getContext("2d");
+      if (!ctx) return;
+      const draw = () => ctx.drawImage(plain, BOX.x * s, BOX.y * s, BOX.w * s, BOX.h * s, BOX.x, BOX.y, BOX.w, BOX.h);
+      ctx.setTransform(s, 0, 0, s, -BOX.x * s, -BOX.y * s);
+      draw();
+      // Behind the hand, mirror and stretch the open strip of drink left of the fingertips.
+      ctx.clip(new Path2D(HAND));
+      ctx.translate(OPEN * 3, 0);
+      ctx.scale(-2, 1);
+      draw();
+      plate.current = cv;
     };
-    if (shown?.complete) copy();
-    shown?.addEventListener("load", copy);
+    if (shown?.complete) void prepare();
+    shown?.addEventListener("load", prepare);
     return () => {
-      shown?.removeEventListener("load", copy);
+      shown?.removeEventListener("load", prepare);
       cancelAnimationFrame(frame.current);
+      frame.current = 0;
     };
   }, [image]);
+
   return stir;
 }

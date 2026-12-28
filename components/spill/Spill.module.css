@@ -10,6 +10,7 @@
 .name { font-weight: 600; line-height: 1.25; }
 .tag { color: var(--muted); font-size: 0.9375rem; line-height: 1.35; }
 .cube { width: 26px; height: 26px; }
+.peek { display: none; }
 
 @media (max-width: 1023px) {
   .cells { border-top: 1px solid var(--line); margin-top: 8px; }
@@ -27,8 +28,8 @@
   .words { align-self: center; }
   .cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
   .cell a {
-    height: 224px;
-    grid-template-rows: auto 1fr auto;
+    height: 288px;
+    grid-template-rows: auto minmax(3.8rem, auto) minmax(0, 1fr) auto;
     row-gap: 6px;
     padding: 16px 12px 14px 14px;
     background: var(--surface);
@@ -36,6 +37,13 @@
   }
   .cell a:hover { background: var(--elevated); border-color: var(--muted); }
   .cell a:focus-visible { outline-offset: 2px; }
+  /* A dim cut of the project's own screen; it wakes up when the tile is pointed at. */
+  .peek { display: block; min-height: 0; margin-bottom: 8px; border: 1px solid var(--line); background: var(--void); overflow: hidden; }
+  .peek img { display: block; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.5) saturate(0.6); transition: filter 260ms var(--out); }
+  .cell a:hover .peek img, .cell a:focus-visible .peek img { filter: none; }
+  .bars { display: grid; align-content: center; gap: 16px; height: 100%; padding: 0 12px; }
+  .bars i { display: block; height: 3px; background: var(--muted); opacity: 0.55; transition: opacity 260ms var(--out); }
+  .cell a:hover .bars i, .cell a:focus-visible .bars i { opacity: 1; }
 }
 
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
@@ -56,4 +64,9 @@
   .wrap[data-live] .head { display: block; padding-top: clamp(84px, 16svh, 190px); }
   .wrap[data-live] .cells { position: absolute; left: 0; right: var(--zone); bottom: clamp(48px, 17svh, 190px); margin: 0; }
   .wrap[data-live] .cell a { height: clamp(196px, 31svh, 300px); }
+}
+
+@media (min-width: 1024px) and (max-height: 800px) {
+  .wrap[data-live] .cube { display: none; }
+  .wrap[data-live] .peek { margin-bottom: 0; }
 }

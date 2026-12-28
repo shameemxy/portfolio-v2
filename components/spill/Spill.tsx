@@ -204,6 +204,17 @@ export function Spill() {
                 <a href={`#project-${project.slug}`}>
                   <span className={s.name}>{project.name}</span>
                   <span className={s.tag}>{project.tag}</span>
+                  <span className={s.peek} aria-hidden="true">
+                    {project.slug === "beary-ai" ? (
+                      <span className={s.bars}>
+                        <i style={{ width: "100%" }} />
+                        <i style={{ width: "40%" }} />
+                        <i style={{ width: "6%" }} />
+                      </span>
+                    ) : (
+                      <Image src={`/images/tiles/${project.slug}.webp`} alt="" width={320} height={400} loading="lazy" sizes="180px" />
+                    )}
+                  </span>
                   <IceCube variant={i} className={s.cube} />
                 </a>
               </li>

@@ -2,7 +2,7 @@ import s from "./Projects.module.css";
 
 const steps = [
   { name: "Merge", note: "Two published lexical references become one lexicon." },
-  { name: "Repair", note: "OCR errors left over from scanning are found and fixed." },
+  { name: "Repair", note: "Repeated scanning errors are found and corrected." },
   { name: "Split", note: "Whole word families go to one side only, so nothing leaks." },
   { name: "Write", note: "The result is saved as separate training and validation files." },
 ];

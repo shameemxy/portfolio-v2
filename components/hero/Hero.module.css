@@ -26,6 +26,10 @@
   color: var(--ink);
 }
 
+@media (pointer: coarse), (hover: none) {
+  .terminal kbd { display: none; }
+}
+
 /* The figure box always has the art's own shape, so every percentage inside it tracks the picture. */
 .stage { --fig-w: clamp(700px, 178vw, 1240px); position: relative; margin-top: 6px; }
 .figure { position: relative; width: var(--fig-w); aspect-ratio: 1280 / 717; left: calc(50% - var(--fig-w) * 0.512); }
