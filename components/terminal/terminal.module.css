@@ -1,0 +1,297 @@
+.section {
+  padding-block: clamp(5rem, 10vw, 9rem);
+  scroll-margin-top: var(--nav-h);
+}
+
+.head {
+  display: grid;
+  gap: 1rem 3rem;
+  margin-bottom: clamp(2rem, 4vw, 3.25rem);
+}
+.head p {
+  max-width: 34rem;
+  color: var(--muted);
+}
+.head kbd {
+  padding: 0.1em 0.45em;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.875em;
+  color: var(--ink);
+}
+@media (min-width: 900px) {
+  .head {
+    grid-template-columns: 1fr minmax(0, 27rem);
+    align-items: end;
+  }
+}
+
+/* The frame is the satin line; the panel sits one pixel inside it. */
+.frame {
+  padding: 1px;
+  background: var(--line);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.onPage {
+  height: clamp(480px, 68vh, 600px);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 48px;
+  padding-inline: clamp(1rem, 2.5vw, 1.75rem);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.log {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem clamp(1rem, 2.5vw, 1.75rem);
+  overflow-wrap: anywhere;
+}
+.dialog .log {
+  overscroll-behavior: contain;
+}
+.log:focus-visible {
+  outline-offset: -3px;
+}
+.log > * + * {
+  margin-top: 0.6rem;
+}
+.log p + p,
+.log ul + p,
+.log dl + p,
+.log p + dl,
+.log p + ul {
+  margin-top: 0.6rem;
+}
+.log a,
+.run {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+}
+.log a:hover,
+.run:hover {
+  text-decoration-color: var(--ink);
+}
+
+.typed {
+  color: var(--ink);
+}
+.typed:not(:first-child) {
+  margin-top: 1.4rem;
+}
+.output {
+  color: #b9c3be;
+}
+.output strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+.problem {
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--ink);
+  color: var(--ink);
+}
+.prompt {
+  color: var(--mojito);
+  white-space: nowrap;
+}
+
+.pairs > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pairs dt {
+  color: var(--ink);
+}
+.summary {
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--line);
+}
+.summary > div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.summary dt {
+  color: var(--muted);
+}
+.summary dd {
+  color: var(--ink);
+}
+.items > li + li {
+  margin-top: 0.6rem;
+}
+.items span {
+  display: block;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+@media (min-width: 640px) {
+  .pairs > div {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: 1rem;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem clamp(1rem, 2.5vw, 1.75rem);
+  border-top: 1px solid var(--line);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+.chip {
+  flex: none;
+  min-height: 44px;
+  padding: 0 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--elevated);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  transition: border-color 160ms var(--out);
+}
+.chip:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+.chip:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.chip[aria-pressed="true"] {
+  border-color: var(--mojito);
+  color: var(--mojito);
+}
+.actions :global(.btn) {
+  min-height: 44px;
+  flex: none;
+}
+.chip:focus-visible,
+.actions :global(.btn):focus-visible {
+  outline-offset: 2px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 60px;
+  padding-inline: clamp(1rem, 2.5vw, 1.75rem) 0.5rem;
+  border-top: 1px solid var(--line);
+}
+.line:has(input:focus-visible) {
+  box-shadow: inset 0 2px 0 var(--mojito);
+}
+.line input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  background: transparent;
+  color: var(--ink);
+  /* 16px or more: smaller text makes phones zoom the page. */
+  font-size: 1rem;
+  outline: none;
+}
+.line input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.line input[aria-invalid="true"] {
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 0.3em;
+}
+.enter,
+.close {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 0.85rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.enter:hover,
+.close:hover {
+  color: var(--ink);
+}
+.enter:focus-visible,
+.close:focus-visible {
+  outline-offset: -4px;
+}
+.close {
+  margin-right: -0.85rem;
+}
+
+.dialog {
+  width: min(920px, 100vw - 2 * var(--gutter));
+  height: min(640px, var(--visible, 100dvh) - 4rem);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.dialog > .frame {
+  height: 100%;
+}
+.dialog::backdrop {
+  background: rgb(5 7 9 / 0.82);
+}
+@media (hover: none) {
+  .shortcut {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .bar > span + span {
+    display: none;
+  }
+  .onPage {
+    height: clamp(520px, 76vh, 620px);
+  }
+  .chip {
+    flex: 1 1 40%;
+    padding: 0.35rem 0.6rem;
+    line-height: 1.25;
+  }
+  .short {
+    flex-basis: 4rem;
+  }
+  .prompt {
+    font-size: 0.875rem;
+  }
+  .line {
+    gap: 0.6rem;
+  }
+  .dialog {
+    width: 100vw;
+    height: calc(var(--visible, 100dvh) - 1rem);
+    margin: 0.5rem 0 auto;
+  }
+}

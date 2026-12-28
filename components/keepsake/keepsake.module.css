@@ -1,0 +1,46 @@
+.section {
+  padding-block: clamp(5rem, 10vw, 9rem);
+  border-top: 1px solid var(--line);
+  scroll-margin-top: var(--nav-h);
+}
+.grid {
+  display: grid;
+  gap: 3rem clamp(3rem, 8vw, 8rem);
+  align-items: center;
+}
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
+  }
+}
+.text {
+  display: grid;
+  gap: 1.5rem;
+  justify-items: start;
+}
+.text p {
+  max-width: 30rem;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+.text .status {
+  min-height: 1.6em;
+  font-size: 1rem;
+}
+.text button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.pass {
+  --s: 6px;
+  width: 100%;
+  max-width: 560px;
+  justify-self: center;
+  background: var(--surface);
+}
+.pass canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+}
