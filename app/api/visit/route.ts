@@ -1,0 +1,51 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { deviceHash, isAutomated, isPrefetch, keepsakeSeed, originMatches, requestPlace } from "@/lib/server/request";
+import { getStore } from "@/lib/server/store";
+
+const COOKIE = "sm_visitor";
+const YEAR = 60 * 60 * 24 * 365;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function reply(body: object, status = 200) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
+export async function POST(request: NextRequest) {
+  const { headers } = request;
+  if (originMatches(headers) === "different") return reply({ status: "refused" }, 403);
+  if (isAutomated(headers) || isPrefetch(headers)) return reply({ status: "skipped" });
+
+  const hash = deviceHash(headers);
+  if (!hash) return reply({ status: "unavailable" });
+
+  const cookie = request.cookies.get(COOKIE)?.value ?? "";
+  try {
+    const store = await getStore();
+    if (!store) return reply({ status: "unavailable" });
+
+    const visitor = await store.recordVisit({
+      cookieId: UUID.test(cookie) ? cookie : null,
+      deviceHash: hash,
+      ...requestPlace(headers),
+    });
+    const response = reply({
+      status: "ok",
+      serial: visitor.serial,
+      total: visitor.total,
+      city: visitor.city,
+      country: visitor.country,
+      seed: keepsakeSeed(visitor.id),
+    });
+    response.cookies.set(COOKIE, visitor.id, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: YEAR,
+    });
+    return response;
+  } catch (error) {
+    console.error("Visit could not be recorded:", error instanceof Error ? error.name : "unknown error");
+    return reply({ status: "unavailable" });
+  }
+}
