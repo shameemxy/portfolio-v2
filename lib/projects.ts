@@ -71,7 +71,7 @@ export const projects: Project[] = [
     name: "PulseTrack",
     tag: "Personal safety app",
     summary:
-      "A phone app that notices a hard impact, counts down, and alerts your contacts if you don't cancel. Built with a team of four.",
+      "A phone app that notices a hard impact, counts down, and is built to message your contacts if you don't cancel. Made with a team of four.",
     stack: ["React Native", "Expo", "TypeScript", "Supabase", "Twilio", "OSRM"],
     proof: [
       "Impact detection waits for 2.5 seconds of stillness before it starts a countdown. It has been tested on simulated motion.",
