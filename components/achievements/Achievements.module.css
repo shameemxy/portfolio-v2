@@ -30,8 +30,8 @@
   .file:nth-child(4n + 2), .file:nth-child(4n + 3) { grid-column: span 5; }
   .file:nth-child(even) .tab { margin-left: 96px; }
   .prints { height: 400px; flex: none; }
-  .print { flex: 0 1 auto; height: auto; width: auto; max-height: 100%; }
-  .print img { width: auto; height: auto; max-width: 100%; max-height: 362px; }
+  /* Sized from the ratio, so the buttons hold their place before the pictures load. */
+  .print { flex: 0 1 calc(360px * var(--ratio)); }
 }
 
 .lightbox { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(5 7 9 / 0.96); color: var(--ink); }
