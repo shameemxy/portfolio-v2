@@ -119,3 +119,9 @@
     scroll-behavior: auto !important;
   }
 }
+
+@property --fill {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}

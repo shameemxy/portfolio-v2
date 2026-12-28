@@ -1,0 +1,46 @@
+.dialog {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(960px, 100%);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  transform: translateX(48px);
+  opacity: 0;
+  transition: transform 320ms var(--out), opacity 220ms var(--out), overlay 320ms allow-discrete, display 320ms allow-discrete;
+}
+.dialog[open] { transform: none; opacity: 1; }
+.dialog::backdrop { background: rgb(2 3 4 / 0.72); opacity: 0; transition: opacity 260ms var(--out), overlay 320ms allow-discrete, display 320ms allow-discrete; }
+.dialog[open]::backdrop { opacity: 1; }
+@starting-style {
+  .dialog[open] { transform: translateX(48px); opacity: 0; }
+  .dialog[open]::backdrop { opacity: 0; }
+}
+.panel { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px clamp(20px, 5vw, 48px); background: var(--surface); border-bottom: 1px solid var(--line); }
+.top h2 { font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); }
+.close { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 3px; background: var(--elevated); font-weight: 600; font-size: 1rem; transition: border-color 160ms var(--out); }
+.close:hover { border-color: var(--muted); }
+.body { padding: 32px clamp(20px, 5vw, 48px) 72px; }
+.summary { font-size: 1.25rem; line-height: 1.5; max-width: 38rem; }
+.links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.facts { display: grid; gap: 32px; margin-top: 44px; }
+.facts h3 { font-family: var(--font-body), sans-serif; font-size: 1.0625rem; font-weight: 700; letter-spacing: 0; }
+.proof, .stack { list-style: none; margin: 14px 0 0; padding: 0; }
+.proof li { padding: 14px 0; border-top: 1px solid var(--line); line-height: 1.55; }
+.stack li { padding: 8px 0; border-top: 1px solid var(--line); color: var(--muted); }
+.shots { display: grid; gap: 28px; margin-top: 48px; }
+.shots figure { margin: 0; }
+.shots > figure > img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+.shots > figure > img + figcaption { margin-top: 10px; color: var(--muted); font-size: 1rem; }
+.portrait { max-width: 320px; }
+.credit { margin-top: 32px; color: var(--muted); }
+@media (min-width: 820px) {
+  .facts { grid-template-columns: 1fr 200px; column-gap: 48px; }
+}

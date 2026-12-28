@@ -1,0 +1,34 @@
+.loader {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  place-items: center;
+  cursor: pointer;
+}
+:global(html[data-loader="on"]) .loader { display: grid; }
+:global(html[data-loader="on"]) { overflow: hidden; }
+.backdrop { position: absolute; inset: 0; background: var(--void); }
+.stack { position: relative; display: grid; justify-items: center; gap: 28px; }
+.glass { width: 118px; height: 228px; overflow: visible; transform-origin: 0 0; }
+.level { animation: rise 1200ms cubic-bezier(0.45, 0.05, 0.3, 1) both; }
+.bubble { animation: bubble 1200ms linear both; }
+.percent {
+  font-family: var(--font-dot), monospace;
+  font-weight: 800;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  counter-reset: fill var(--fill);
+  animation: count 1200ms cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+.percent::after { content: counter(fill) "%"; }
+@keyframes rise { from { transform: translateY(212px); } to { transform: translateY(0); } }
+@keyframes count { from { --fill: 0; } to { --fill: 100; } }
+@keyframes bubble {
+  0%, 25% { transform: translateY(0); opacity: 0; }
+  45% { opacity: 0.8; }
+  92% { opacity: 0.6; }
+  100% { transform: translateY(var(--up)); opacity: 0; }
+}

@@ -1,0 +1,2 @@
+/** Runs before first paint: decides whether this visit gets the loader, so return visits never flash it. */
+export const loaderScript = `(function(d){d.dataset.js="1";var on=false;try{on=!sessionStorage.getItem("sm-seen")&&location.pathname==="/"&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}d.dataset.loader=on?"on":"off";if(on){window.__loaderAt=performance.now();setTimeout(function(){d.dataset.loader="off"},4500)}})(document.documentElement)`;

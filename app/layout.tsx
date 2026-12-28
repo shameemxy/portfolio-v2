@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { loaderScript } from "@/components/loader/script";
 import { site } from "@/lib/site";
 import { fontVariables } from "./fonts";
 import "./globals.css";
@@ -18,7 +19,10 @@ export const viewport: Viewport = { themeColor: "#050709", colorScheme: "dark" }
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={fontVariables} suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        <script dangerouslySetInnerHTML={{ __html: loaderScript }} />
+        {children}
+      </body>
     </html>
   );
 }

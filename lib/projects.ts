@@ -138,7 +138,7 @@ export const projects: Project[] = [
     stack: ["Python", "OCR repair", "Union-Find", "Dataset design"],
     proof: [
       "It is at the data-preparation stage. There is no finished model yet.",
-      "The lexicon is drawn from two published Beary lexical references, with OCR errors repaired before merging.",
+      "Two published Beary lexical references are merged into one lexicon, and OCR errors in it are repaired.",
       "Entries are split by word family with Union-Find, so no word leaks between training and validation.",
       "Built by two student developers.",
     ],

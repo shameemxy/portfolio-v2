@@ -1,0 +1,59 @@
+.wrap { position: relative; }
+.anchor { position: absolute; top: 0; left: 0; }
+.stage { position: relative; padding-top: calc(var(--nav-h) + 32px); }
+.canvas { display: none; }
+.head { display: grid; gap: 20px; }
+.words p { margin-top: 14px; max-width: 32rem; color: var(--muted); }
+.still { display: block; width: 100%; height: auto; }
+.cells { margin: 0; padding: 0; list-style: none; }
+.cell a { display: grid; color: var(--ink); text-decoration: none; transition: background-color 160ms var(--out), border-color 160ms var(--out); }
+.name { font-weight: 600; line-height: 1.25; }
+.tag { color: var(--muted); font-size: 0.9375rem; line-height: 1.35; }
+.cube { width: 26px; height: 26px; }
+
+@media (max-width: 1023px) {
+  .cells { border-top: 1px solid var(--line); margin-top: 8px; }
+  .cell { border-bottom: 1px solid var(--line); }
+  .cell a { grid-template-columns: 26px 1fr; column-gap: 16px; align-items: center; min-height: 64px; padding: 10px 0; }
+  .cell a:hover { background: var(--surface); }
+  .cube { grid-column: 1; grid-row: 1 / span 2; }
+  .name { grid-column: 2; font-size: 1.0625rem; }
+  .tag { grid-column: 2; }
+}
+
+@media (min-width: 1024px) {
+  .stage { padding-bottom: 24px; }
+  .head { grid-template-columns: 1fr minmax(0, 640px); align-items: end; }
+  .words { align-self: center; }
+  .cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .cell a {
+    height: 224px;
+    grid-template-rows: auto 1fr auto;
+    row-gap: 6px;
+    padding: 16px 12px 14px 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .cell a:hover { background: var(--elevated); border-color: var(--muted); }
+  .cell a:focus-visible { outline-offset: 2px; }
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .wrap[data-live] { height: 200svh; }
+  .wrap[data-live] .anchor { top: 100svh; }
+  .wrap[data-live] .stage {
+    --zone: calc(clamp(200px, 38svh, 350px) * 1.05 + 30px - min(var(--gutter), 50px));
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .wrap[data-live] .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .wrap[data-live] .still { display: none; }
+  .wrap[data-live] .inner { position: relative; height: 100%; }
+  .wrap[data-live] .head { display: block; padding-top: clamp(84px, 16svh, 190px); }
+  .wrap[data-live] .cells { position: absolute; left: 0; right: var(--zone); bottom: clamp(48px, 17svh, 190px); margin: 0; }
+  .wrap[data-live] .cell a { height: clamp(196px, 31svh, 300px); }
+}

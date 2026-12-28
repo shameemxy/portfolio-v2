@@ -20,6 +20,7 @@ export const achievements: Achievement[] = [
     event: "Embers'26",
     date: "25 November 2026",
     project: "PulseTrack",
+    image: { src: "/images/achievements/embers-26-project-expo.webp", width: 1280, height: 960, alt: "Embers'26 certificate for First Prize in Project Expo, project PulseTrack" },
   },
   {
     slug: "icest-2026",
@@ -28,6 +29,7 @@ export const achievements: Achievement[] = [
     event: "ICEST-26",
     date: "6-7 May 2026",
     project: "PulseSafe",
+    image: { src: "/images/achievements/icest-26-best-paper.webp", width: 1062, height: 755, alt: "ICEST-26 certificate for the First Best Paper Award for the PulseSafe paper" },
   },
   {
     slug: "nirmaan-2026",
@@ -36,6 +38,7 @@ export const achievements: Achievement[] = [
     event: "Nirmaan-26",
     date: "21 December 2026",
     project: "PulseTrack",
+    image: { src: "/images/achievements/nirmaan-26-second-prize.webp", width: 960, height: 1280, alt: "Nirmaan-26 Second Prize trophy and certificate for PulseTrack, held over grass" },
   },
   {
     slug: "sih-2026-college",
@@ -44,6 +47,8 @@ export const achievements: Achievement[] = [
     event: "Smart India Hackathon 2026, college-level round",
     date: "22 August 2026",
     project: "PulseSafe",
+    image: { src: "/images/achievements/sih-2026-certificate.webp", width: 960, height: 1280, alt: "Smart India Hackathon 2026 college-level certificate and First Place trophy for PulseSafe" },
+    extra: { src: "/images/achievements/sih-2026-team.webp", width: 1280, height: 960, alt: "Team on stage with trophies and a certificate at the college-level Smart India Hackathon 2026 round" },
   },
   {
     slug: "freqfusion-2025",
