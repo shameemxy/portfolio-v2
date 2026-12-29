@@ -7,16 +7,32 @@
 .sea::before {
   content: "";
   position: absolute;
-  inset: 64px 0 0;
+  inset: 66px 0 0;
   background: linear-gradient(180deg, #0a4a35 0%, #062a20 34%, #04150f 66%, var(--void) 100%);
 }
 .wave { position: absolute; left: 0; top: -2px; width: 100%; height: 68px; }
 .body { fill: #0a4a35; }
-.crest { fill: none; stroke: rgb(200 255 226 / 0.6); stroke-width: 1.4px; vector-effect: non-scaling-stroke; }
+.swell { fill: rgb(46 150 104 / 0.34); }
+.crest { fill: none; stroke: rgb(214 255 236 / 0.92); stroke-width: 1.8px; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 5px rgb(143 240 189 / 0.9)) drop-shadow(0 6px 14px rgb(96 220 160 / 0.6)); }
+.sea::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 58px;
+  height: 230px;
+  -webkit-mask: linear-gradient(transparent, #000 70px);
+  mask: linear-gradient(transparent, #000 70px);
+  background:
+    radial-gradient(38% 54% at 18% 0, rgb(80 205 145 / 0.34), transparent),
+    radial-gradient(26% 80% at 47% 0, rgb(120 232 175 / 0.26), transparent),
+    radial-gradient(42% 46% at 79% 0, rgb(70 190 135 / 0.34), transparent),
+    radial-gradient(14% 100% at 63% 0, rgb(150 245 195 / 0.16), transparent);
+}
 .rays {
   position: absolute;
   inset: 64px 0 30%;
-  background: repeating-conic-gradient(from 148deg at 50% -18%, transparent 0 3.2deg, rgb(150 255 205 / 0.1) 4.6deg, transparent 6.4deg 10.5deg);
+  background: repeating-conic-gradient(from 148deg at 50% -18%, transparent 0 3.2deg, rgb(160 255 210 / 0.24) 4.6deg, transparent 6.4deg 10.5deg);
   -webkit-mask: linear-gradient(#000 0%, rgb(0 0 0 / 0.5) 45%, transparent 92%);
   mask: linear-gradient(#000 0%, rgb(0 0 0 / 0.5) 45%, transparent 92%);
   filter: blur(7px);
@@ -33,6 +49,18 @@
   -webkit-mask: linear-gradient(#000 40%, transparent);
   mask: linear-gradient(#000 40%, transparent);
 }
+.motesNear {
+  position: absolute;
+  inset: 110px 0 16%;
+  background-image:
+    radial-gradient(1.8px 1.8px at 47px 29px, rgb(200 255 228 / 0.5), transparent 100%),
+    radial-gradient(1px 1px at 11px 71px, rgb(200 255 228 / 0.55), transparent 100%),
+    radial-gradient(1px 1px at 89px 13px, rgb(200 255 228 / 0.4), transparent 100%);
+  background-size: 181px 139px, 97px 113px, 127px 89px;
+  -webkit-mask: linear-gradient(#000 30%, transparent);
+  mask: linear-gradient(#000 30%, transparent);
+}
+.splash { display: none; }
 .canvas { display: none; }
 .inner { position: relative; }
 .head p { margin-top: 14px; max-width: 34rem; color: #b7cac1; }
@@ -101,11 +129,31 @@
   }
   :global(html[data-dive]) .veil { display: block; position: absolute; inset: 0; background: var(--void); opacity: calc(var(--dim) * 0.8); }
   :global(html[data-dive]) .sea { top: 0; height: 118%; bottom: auto; transform: translateY(calc(var(--water) * 100svh)); }
-  :global(html[data-dive]) .sea::before { inset: 80px 0 0; background: linear-gradient(180deg, rgb(10 74 53 / 0.9) 0%, #073526 20%, #04150f 62%, var(--void) 86%); }
+  :global(html[data-dive]) .sea::before { inset: 82px 0 0; background: linear-gradient(180deg, rgb(10 74 53 / 0.9) 0%, #073526 20%, #04150f 62%, var(--void) 86%); }
   :global(html[data-dive]) .wave { height: 84px; }
   :global(html[data-dive]) .body { fill: rgb(10 74 53 / 0.9); }
   :global(html[data-dive]) .rays { inset: 12% 0 24%; opacity: var(--rays); transform: translateX(calc((var(--t) - 0.75) * 90px)); }
   :global(html[data-dive]) .motes { inset: 14% 0 6%; background-position: 0 calc(var(--t) * -240px); }
+  :global(html[data-dive]) .motesNear { inset: 16% 0 10%; background-position: 0 calc(var(--t) * -420px); }
+  :global(html[data-dive]) .splash {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    left: var(--sx, 50%);
+    top: calc(var(--water) * 100svh + 40px);
+    width: 190px;
+    height: 48px;
+    translate: -50% -55%;
+    opacity: var(--splash, 0);
+    pointer-events: none;
+    background:
+      radial-gradient(3px 3px at 24% 30%, #eafff3, transparent 100%),
+      radial-gradient(2px 2px at 71% 18%, #eafff3, transparent 100%),
+      radial-gradient(2.5px 2.5px at 61% 42%, #eafff3, transparent 100%),
+      radial-gradient(2px 2px at 37% 12%, #eafff3, transparent 100%),
+      radial-gradient(22% 30% at 50% 58%, rgb(232 255 242 / 0.95), transparent),
+      radial-gradient(50% 26% at 50% 62%, rgb(150 240 190 / 0.75), transparent);
+  }
   :global(html[data-dive]) .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
   :global(html[data-dive]) .inner { height: 100%; display: flex; flex-direction: column; justify-content: center; padding-top: var(--nav-h); }
   :global(html[data-dive]) .head { opacity: var(--heading); }

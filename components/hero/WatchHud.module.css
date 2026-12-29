@@ -53,8 +53,10 @@
 .hotspot:hover .ring, .hotspot:focus-visible .ring, .hotspot[aria-expanded="true"] .ring { opacity: 1; transform: rotate(-8deg); }
 .hotspot:hover .label, .hotspot:focus-visible .label { opacity: 1; }
 .hotspot:focus-visible .ring { border-color: var(--mojito); }
+/* On touch there is no hover, so a faint ring marks the watch. A text label would run into the sleeve. */
 @media (pointer: coarse) {
-  .label { opacity: 0.85; }
+  .ring { opacity: 0.75; transform: rotate(-8deg); }
+  .label { display: none; }
 }
 
 .hud {

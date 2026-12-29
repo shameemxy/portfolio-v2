@@ -44,6 +44,15 @@ export function Figure() {
             sizes="(min-width: 1024px) 100vw, 200vw"
             className={s.art}
           />
+          {/* The hand without the glass, faded in as the glass leaves on the way down. */}
+          <img
+            src="/images/hero-empty-hand.webp"
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            className={s.gone}
+            style={{ left: pct(505, 1280), top: pct(195, 717), width: pct(185, 1280), height: pct(320, 717) }}
+          />
           <canvas
             ref={canvas}
             aria-hidden="true"

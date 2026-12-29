@@ -53,6 +53,7 @@
 .figure { position: relative; width: var(--fig-w); aspect-ratio: 1280 / 717; left: calc(50% - var(--fig-w) * 0.512); }
 .plate { position: absolute; inset: 0; isolation: isolate; }
 .art { object-fit: fill; user-select: none; }
+.gone { position: absolute; opacity: var(--gone, 0); pointer-events: none; }
 .slosh { position: absolute; pointer-events: none; }
 .glow {
   position: absolute;

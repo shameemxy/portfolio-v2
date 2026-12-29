@@ -72,7 +72,7 @@ float cloud(vec3 p) {
 }
 void main() {
   // A little unevenness, so the faces read as frozen water and not as flat polygons.
-  vec3 n = normalize(vNormal + uNormal * vec3(cloud(vLocal), cloud(vLocal.yzx), cloud(vLocal.zxy)) * 0.22 * (1.0 - uFlat));
+  vec3 n = normalize(vNormal + uNormal * vec3(cloud(vLocal), cloud(vLocal.yzx), cloud(vLocal.zxy)) * 0.11 * (1.0 - uFlat));
   vec3 v = normalize(uEye - vWorld);
   float facing = clamp(dot(n, v), 0.0, 1.0);
 
@@ -93,7 +93,7 @@ void main() {
   float fresnel = pow(1.0 - facing, 2.6);
   float frost = smoothstep(0.1, 0.8, cloud(leave * 0.8 + 0.3));
   vec3 tone = studio(normalize(outward)) * vec3(0.55, 0.95, 0.80) + studio(reflect(-v, n)) * (0.10 + 0.80 * fresnel);
-  tone += MOJITO * (farEdge * 0.34 + frost * 0.10) + INK * nearEdge * 0.34;
+  tone += MOJITO * (farEdge * 0.34 + frost * 0.05) + INK * nearEdge * 0.34;
   float alpha = clamp(0.30 + fresnel * 0.6 + nearEdge * 0.3 + farEdge * 0.2 + frost * 0.14, 0.0, 0.95);
 
   // Flattened, it is a thin clear pane with a hairline edge, ready to hand over to the card.
@@ -125,7 +125,7 @@ void main() {
     vec3 up = normalize(vec3(sin(at.x * 0.035) * 0.05, 1.0, sin(at.z * 0.05 + at.x * 0.02) * 0.06));
     vec3 sky = studio(reflect(-v, up));
     float wall = exp(-below * 0.16);
-    vec3 top = mix(vec3(0.045, 0.30, 0.085), vec3(0.20, 0.66, 0.21), smoothstep(uSize * 0.55, 0.0, below));
+    vec3 top = mix(vec3(0.03, 0.34, 0.18), vec3(0.34, 0.80, 0.50), smoothstep(uSize * 0.55, 0.0, below));
     top += sky * 0.55 + MOJITO * wall * 0.42;
     color = vec4(top, 1.0) * 0.94 * uAlpha;
     return;
@@ -133,13 +133,15 @@ void main() {
   vec3 n = normalize(vNormal);
   float face = clamp(dot(n, v), 0.0, 1.0);
   float d = below / uSize;
-  vec3 deep = vec3(0.018, 0.17, 0.045);
-  vec3 lit = vec3(0.33, 0.90, 0.30);
+  vec3 deep = vec3(0.01, 0.30, 0.15);
+  vec3 lit = vec3(0.52, 1.0, 0.68);
   vec3 tone = mix(lit, deep, smoothstep(0.05, 0.95, d));
   tone = mix(tone, lit * 0.95, smoothstep(0.85, 1.35, d) * 0.7);
   tone = mix(tone * 0.42, tone, smoothstep(0.05, 0.7, face));
   tone += MOJITO * exp(-below * 0.35) * 0.55;
-  color = vec4(tone, 1.0) * 0.74 * uAlpha;
+  float streak = smoothstep(0.10, 0.0, abs(n.x + 0.55)) * 0.35 + smoothstep(0.07, 0.0, abs(n.x - 0.7)) * 0.2;
+  float a = mix(0.40, 0.78, pow(1.0 - face, 1.5));
+  color = vec4(min(tone + INK * streak, vec3(1.0)) * a, a) * uAlpha;
 }`;
 
 const GLASS_FRAGMENT = /* glsl */ `#version 300 es
@@ -179,7 +181,7 @@ out vec3 vNormal;
 out float vAlong;
 void main() {
   float s = position.y;
-  float radius = uShape.z * mix(1.0, 0.52, s);
+  float radius = uShape.z * mix(1.0, 0.34, sqrt(s)) * (1.0 + sin(s * 26.0) * 0.14 * s);
   vec2 ring = vec2(cos(position.x), sin(position.x));
   vec3 centre = uFrom + vec3(-uShape.x * s, -uShape.y * s * s, 0.0);
   vNormal = vec3(ring.x, 0.0, ring.y);
@@ -195,10 +197,13 @@ uniform float uAlpha;
 out vec4 color;
 ${COLORS}
 void main() {
-  float face = clamp(vNormal.z, 0.0, 1.0);
-  float gleam = smoothstep(0.55, 0.9, dot(normalize(vNormal), normalize(vec3(-0.6, 0.0, 0.8))));
-  vec3 tone = mix(vec3(0.05, 0.34, 0.10), vec3(0.30, 0.84, 0.29), face) + INK * gleam * 0.22;
-  color = vec4(tone, 1.0) * 0.86 * uAlpha;
+  vec3 n = normalize(vNormal);
+  float edge = pow(1.0 - abs(n.z), 1.6);
+  float gleam = smoothstep(0.80, 0.98, dot(n, normalize(vec3(-0.5, 0.0, 0.86))));
+  float ripple = 0.5 + 0.5 * sin(vAlong * 34.0 + n.x * 3.0);
+  vec3 tone = mix(vec3(0.16, 0.62, 0.40), vec3(0.86, 1.0, 0.92), max(edge, gleam)) + vec3(0.10) * ripple;
+  float a = clamp(0.26 + edge * 0.62 + gleam * 0.5 + ripple * 0.08, 0.0, 0.94);
+  color = vec4(min(tone, vec3(1.0)) * a, a) * uAlpha;
 }`;
 
 type Gl = Renderer["gl"];
@@ -462,13 +467,15 @@ export async function createSpillScene(canvas: HTMLCanvasElement, options: { max
       level.uLevel.value = pose.level;
       level.uSize.value = 130 * k;
       if (glass) glassMeshes[0].draw();
-      order.forEach(cube);
+      order.filter((i) => !pose.cubes[i].inside).forEach(cube);
       if (glass) {
         liquidCap.draw();
         liquidSide.draw();
+        // Ice still in the glass goes over the drink, faintly, or the drink would bury it.
+        order.filter((i) => pose.cubes[i].inside).forEach(cube);
         if (pose.stream.flow > 0.01) {
           streamUniforms.uFrom.value.set(pose.stream.from);
-          streamUniforms.uShape.value.set([pose.stream.reach, pose.stream.drop, 12 * k * pose.stream.flow]);
+          streamUniforms.uShape.value.set([pose.stream.reach, pose.stream.drop, 13 * k * pose.stream.flow]);
           stream.draw();
         }
         glassMeshes[1].draw();
