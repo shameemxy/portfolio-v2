@@ -1,21 +1,16 @@
 "use client";
 
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { useEffect, useRef } from "react";
 import { getLenis, setLenis } from "./lenis";
-
-gsap.registerPlugin(ScrollTrigger);
+import { whileMatches } from "./media";
 
 /** Smooth wheel scrolling for mice, in-page links, and the thin depth line on the right edge. */
 export function SmoothScroll() {
   const line = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    const mm = gsap.matchMedia();
-
-    mm.add("(pointer: fine) and (prefers-reduced-motion: no-preference)", () => {
+    const smooth = whileMatches("(pointer: fine) and (prefers-reduced-motion: no-preference)", () => {
       const lenis = new Lenis({
         lerp: 0.12,
         prevent: (node) => Boolean(node.closest?.("dialog, [data-scroll-inside]")),
@@ -38,7 +33,6 @@ export function SmoothScroll() {
         scrollTo(...args);
       };
       lenis.on("virtual-scroll", wake);
-      lenis.on("scroll", ScrollTrigger.update);
       setLenis(lenis);
       return () => {
         cancelAnimationFrame(frame);
@@ -47,15 +41,18 @@ export function SmoothScroll() {
       };
     });
 
-    mm.add("(min-width: 1024px)", () => {
-      const depth = ScrollTrigger.create({
-        start: 0,
-        end: "max",
-        onUpdate: (self) => {
-          if (line.current) line.current.style.transform = `scaleY(${self.progress})`;
-        },
-      });
-      return () => depth.kill();
+    const depth = whileMatches("(min-width: 1024px)", () => {
+      const update = () => {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        if (line.current) line.current.style.transform = `scaleY(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
+      };
+      const resized = new ResizeObserver(update);
+      resized.observe(document.body);
+      window.addEventListener("scroll", update, { passive: true });
+      return () => {
+        resized.disconnect();
+        window.removeEventListener("scroll", update);
+      };
     });
 
     const onClick = (e: MouseEvent) => {
@@ -79,7 +76,8 @@ export function SmoothScroll() {
     document.addEventListener("click", onClick);
     return () => {
       document.removeEventListener("click", onClick);
-      mm.revert();
+      smooth();
+      depth();
     };
   }, []);
 

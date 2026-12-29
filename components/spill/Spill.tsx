@@ -1,16 +1,13 @@
 "use client";
 
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useEffect, useRef } from "react";
 import { getLenis } from "@/components/scroll/lenis";
+import { whileMatches } from "@/components/scroll/media";
 import { projects } from "@/lib/projects";
 import { pour } from "@/lib/sound";
 import { POUR_AT, revealAt, scene2d, type Layout } from "./choreography";
 import type { SpillScene } from "./scene";
 import s from "./Spill.module.css";
-
-gsap.registerPlugin(ScrollTrigger);
 
 const LIVE = "(min-width: 1024px) and (prefers-reduced-motion: no-preference)";
 
@@ -72,8 +69,7 @@ export function Spill() {
 
   useEffect(() => {
     const html = document.documentElement;
-    const mm = gsap.matchMedia();
-    mm.add(LIVE, () => {
+    return whileMatches(LIVE, () => {
       const wrapEl = wrap.current;
       const stageEl = stage.current;
       const listEl = list.current;
@@ -88,7 +84,6 @@ export function Spill() {
 
       const cells = Array.from(listEl.children) as HTMLElement[];
       let scene: SpillScene | null = null;
-      let trigger: ScrollTrigger | null = null;
       let disposed = false;
       let still = false;
       let frame = 0;
@@ -98,18 +93,22 @@ export function Spill() {
       const measure = (): Layout => {
         const h = hero.getBoundingClientRect();
         const g = hero.querySelector("[data-hero-glass]")!.getBoundingClientRect();
-        const row = listEl.offsetParent === stageEl ? { x: 0, y: 0 } : { x: (listEl.offsetParent as HTMLElement).offsetLeft, y: (listEl.offsetParent as HTMLElement).offsetTop };
+        // Walks the offset parents up to the stage. Offsets leave out the lean and the stagger, so the stagger is added back.
+        const place = (cell: HTMLElement) => {
+          const [dx = 0, dy = 0] = getComputedStyle(cell).translate.split(" ").map((v) => parseFloat(v) || 0);
+          let x = dx + cell.offsetWidth / 2;
+          let y = dy + cell.offsetHeight / 2;
+          for (let el: HTMLElement | null = cell; el && el !== stageEl; el = el.offsetParent as HTMLElement | null) {
+            x += el.offsetLeft;
+            y += el.offsetTop;
+          }
+          return { x, y, w: cell.offsetWidth, h: cell.offsetHeight };
+        };
         return {
           w: stageEl.clientWidth,
           h: stageEl.clientHeight,
           hero: { x: g.left - h.left + g.width / 2, y: g.top - h.top + g.height / 2, w: g.width, h: g.height },
-          // Offsets ignore the lean on each card, so the slabs line up with where the cards rest.
-          cells: cells.map((cell) => ({
-            x: row.x + listEl.offsetLeft + cell.offsetLeft + cell.offsetWidth / 2,
-            y: row.y + listEl.offsetTop + cell.offsetTop + cell.offsetHeight / 2,
-            w: cell.offsetWidth,
-            h: cell.offsetHeight,
-          })),
+          cells: cells.map(place),
         };
       };
 
@@ -122,6 +121,8 @@ export function Spill() {
         set("--rays", p.rays);
         set("--heading", p.heading);
         set("--t", progress);
+        hero.style.setProperty("--gone", p.gone.toFixed(4));
+        set("--splash", 0);
         hero.style.setProperty("--lift", p.lift.toFixed(4));
         cells.forEach((el, i) => {
           const reveal = revealAt(i, progress);
@@ -129,8 +130,13 @@ export function Spill() {
           el.style.pointerEvents = reveal > 0.6 ? "auto" : "none";
         });
         if (scene) {
-          scene.render(progress);
+          const { stream } = scene.render(progress);
           drawn = progress;
+          // Where the pour meets the water.
+          if (stream.flow > 0.01 && stream.foot) {
+            set("--splash", stream.flow);
+            stageEl.style.setProperty("--sx", `${(stageEl.clientWidth / 2 + stream.from[0] - stream.reach).toFixed(1)}px`);
+          }
         }
       };
       const request = () => {
@@ -142,32 +148,37 @@ export function Spill() {
         cancelAnimationFrame(frame);
         frame = 0;
         scene = null;
-        trigger?.kill();
-        trigger = null;
+        unwatch();
         delete html.dataset.dive;
         stageEl.removeAttribute("style");
         hero.style.removeProperty("--lift");
+        hero.style.removeProperty("--gone");
         cells.forEach((el) => el.removeAttribute("style"));
         canvasEl.remove();
       };
 
-      const onUpdate = (self: ScrollTrigger) => {
-        if (progress < POUR_AT && self.progress >= POUR_AT && self.progress < 0.4) pour(1.5);
-        progress = self.progress;
+      const read = () => {
+        const box = wrapEl.getBoundingClientRect();
+        const next = Math.min(1, Math.max(0, -box.top / Math.max(1, box.height - window.innerHeight)));
+        if (next === progress) return;
+        if (progress < POUR_AT && next >= POUR_AT && next < 0.4) pour(1.5);
+        progress = next;
         request();
       };
-      trigger = ScrollTrigger.create({
-        trigger: wrapEl,
-        start: "top top",
-        end: "bottom bottom",
-        onUpdate,
-        onRefresh: (self) => {
-          progress = self.progress;
-          scene?.setLayout(measure());
-          request();
-        },
+      const resized = new ResizeObserver(() => {
+        scene?.setLayout(measure());
+        read();
+        request();
       });
-      progress = trigger.progress;
+      const unwatch = () => {
+        window.removeEventListener("scroll", read);
+        resized.disconnect();
+      };
+      const box = wrapEl.getBoundingClientRect();
+      progress = Math.min(1, Math.max(0, -box.top / Math.max(1, box.height - window.innerHeight)));
+      window.addEventListener("scroll", read, { passive: true });
+      resized.observe(stageEl);
+      resized.observe(listEl);
       paint();
 
       const load = async () => {
@@ -193,7 +204,7 @@ export function Spill() {
       };
       // Keyboard focus must never land on something the scroll has hidden.
       const onCardFocus = () => {
-        if (progress < 0.97 && trigger) go(trigger.end);
+        if (progress < 0.97 && !still) go(wrapEl.getBoundingClientRect().bottom + window.scrollY - window.innerHeight);
       };
       const onHeroFocus = () => {
         if (progress > 0.05) go(0);
@@ -225,7 +236,6 @@ export function Spill() {
         made?.destroy();
       };
     });
-    return () => mm.revert();
   }, []);
 
   return (
@@ -235,12 +245,15 @@ export function Spill() {
         <div className={s.veil} aria-hidden="true" />
         <div className={s.sea} aria-hidden="true">
           <svg className={s.wave} viewBox="0 0 1440 90" preserveAspectRatio="none">
+            <path className={s.swell} d="M0 30 C 190 62, 340 6, 560 34 S 880 70, 1080 26 S 1330 12, 1440 44 V90 H0 Z" />
             <path className={s.body} d="M0 48 C 150 14, 290 70, 470 46 S 760 12, 940 44 S 1250 78, 1440 34 V90 H0 Z" />
             <path className={s.crest} d="M0 48 C 150 14, 290 70, 470 46 S 760 12, 940 44 S 1250 78, 1440 34" />
           </svg>
           <span className={s.rays} />
           <span className={s.motes} />
+          <span className={s.motesNear} />
         </div>
+        <span className={s.splash} aria-hidden="true" />
         <div className={`wrap ${s.inner}`}>
           <div className={s.head}>
             <h2 id="work-title" className="section-title">
