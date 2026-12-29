@@ -10,6 +10,9 @@ import s from "./Loader.module.css";
 const EMPTY = "/images/loader-glass-empty.webp";
 const FULL = "/images/loader-glass-full.webp";
 
+// Inline, because the module stylesheet would rename these and the keyframes are generated in plain CSS.
+const timed = (name: string) => ({ animation: `${name} ${FILL_MS}ms linear both` });
+
 const left = () => {
   const started = (window as Window & { __loaderAt?: number }).__loaderAt ?? performance.now();
   return Math.max(0, FILL_MS - (performance.now() - started));
@@ -94,15 +97,17 @@ export function Loader() {
       <div ref={backdrop} className={s.backdrop} aria-hidden="true" />
       <div className={s.stack} aria-hidden="true">
         <div ref={glass} className={s.glass}>
-          <span className={s.stream} />
-          {/* Plain images: tiny, preloaded, and the schedule does not depend on them. */}
-          <img src={EMPTY} alt="" className={s.still} />
-          <img src={FULL} alt="" className={`${s.still} ${s.full}`} />
-          <span className={s.surface} />
-          <span className={s.drop} />
-          <span className={s.shine} />
+          <div className={s.art}>
+            <span className={s.stream} style={timed("sm-stream")} />
+            {/* Plain images: tiny, preloaded, and the schedule does not depend on them. */}
+            <img src={EMPTY} alt="" className={s.still} />
+            <img src={FULL} alt="" className={s.still} style={timed("sm-level")} />
+            <span className={s.surface} style={timed("sm-surface")} />
+            <span className={s.drop} />
+            <span className={s.shine} />
+          </div>
         </div>
-        <span ref={percent} className={s.percent} />
+        <span ref={percent} className={s.percent} style={timed("sm-count")} />
       </div>
       <div ref={extras} className={s.controls}>
         <SoundToggle onEnable={() => pour(left() / 1000)} />

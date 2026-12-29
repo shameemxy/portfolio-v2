@@ -23,7 +23,10 @@
     radial-gradient(1px 1px at 52% 9%, rgb(238 242 240 / 0.35), transparent 100%);
 }
 .stack { position: relative; }
-.glass { position: relative; width: 150px; height: 280px; transform-origin: 0 0; }
+/* The art is drawn in a 150 x 280 box and scaled as one piece; the outer box carries the flight to the hero. */
+.stack { --z: 1; }
+.glass { position: relative; width: calc(150px * var(--z)); height: calc(280px * var(--z)); transform-origin: 0 0; }
+.art { position: absolute; left: 0; top: 0; width: 150px; height: 280px; scale: var(--z); transform-origin: 0 0; }
 .glass::after {
   content: "";
   position: absolute;
@@ -34,7 +37,6 @@
   background: radial-gradient(closest-side, rgb(143 240 189 / 0.2), transparent);
 }
 .still { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
-.full { animation: sm-level 1200ms linear both; }
 .surface {
   position: absolute;
   left: 6px;
@@ -43,7 +45,6 @@
   height: 12px;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgb(214 255 230 / 0.55), rgb(143 240 189 / 0.25) 70%, rgb(230 255 240 / 0.8) 92%, transparent);
-  animation: sm-surface 1200ms linear both;
 }
 .stream {
   position: absolute;
@@ -54,7 +55,6 @@
   transform-origin: 50% 100%;
   z-index: 1;
   background: linear-gradient(90deg, rgb(190 255 215 / 0.15), rgb(225 255 236 / 0.95) 30%, rgb(96 200 140 / 0.7) 55%, rgb(214 255 230 / 0.6) 82%, transparent);
-  animation: sm-stream 1200ms linear both;
 }
 .drop {
   position: absolute;
@@ -83,15 +83,15 @@
   width: 4.2ch;
   font-family: var(--font-dot), monospace;
   font-weight: 800;
-  font-size: 2rem;
+  font-size: 2.25rem;
   line-height: 1;
   color: var(--mint);
   text-shadow: 0 0 12px rgb(143 240 189 / 0.45);
   font-variant-numeric: tabular-nums;
   counter-reset: fill var(--fill);
-  animation: sm-count 1200ms linear both;
 }
-.percent::after { content: counter(fill) "%"; }
+.percent::before { content: counter(fill); }
+.percent::after { content: "%"; margin-left: 0.08em; font-family: var(--font-mono), monospace; font-weight: 500; font-size: 0.62em; }
 .controls {
   position: absolute;
   bottom: max(20px, env(safe-area-inset-bottom));
@@ -103,6 +103,10 @@
 }
 .skip { min-width: 44px; min-height: 44px; font-size: 0.9375rem; color: var(--muted); }
 .skip:hover { color: var(--ink); }
+@media (min-width: 640px) and (min-height: 700px) {
+  .stack { --z: 1.5; }
+  .percent { font-size: 3rem; left: calc(100% + 34px); }
+}
 @keyframes drop {
   0%, 85% { transform: translateY(0); opacity: 0; }
   87% { opacity: 1; }
