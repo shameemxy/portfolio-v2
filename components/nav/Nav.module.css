@@ -9,7 +9,9 @@
 .links a:hover { color: var(--muted); }
 .skip { position: absolute; left: var(--gutter); top: 8px; z-index: 2; padding: 10px 14px; background: var(--elevated); border: 1px solid var(--line); transform: translateY(-80px); pointer-events: auto; }
 .skip:focus { transform: none; }
+.sound { display: none; }
 @media (min-width: 640px) {
+  .sound { display: flex; padding: 0 14px 0 6px; }
   .name span { display: inline; }
   .links a { padding: 0 14px; font-size: 1rem; }
   .links { margin-right: -14px; }

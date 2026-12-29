@@ -1,3 +1,4 @@
+import { SoundToggle } from "@/components/sound/SoundToggle";
 import { site } from "@/lib/site";
 import s from "./Nav.module.css";
 
@@ -27,6 +28,7 @@ export function Nav({ home = true }: { home?: boolean }) {
             <li><a href={to("#achievements")}>Achievements</a></li>
             <li><a href={to("#contact")}>Contact</a></li>
             <li><a href={site.resume} download>Resume</a></li>
+            <li className={s.sound}><SoundToggle /></li>
           </ul>
         </nav>
       </div>

@@ -8,6 +8,7 @@
   --ink: #eef2f0;
   --muted: #8e9b95;
   --mojito: #7cff6b;
+  --mint: #8ff0bd;
 
   --gutter: clamp(20px, 5vw, 72px);
   --nav-h: 60px;
@@ -86,8 +87,18 @@
     text-decoration: none;
     transition: background-color 160ms var(--out), border-color 160ms var(--out), color 160ms var(--out);
   }
-  .btn-primary { background: var(--mojito); color: var(--void); }
-  .btn-primary:hover { background: color-mix(in srgb, var(--mojito) 84%, var(--ink)); }
+  .btn-primary { background: var(--mint); color: var(--void); }
+  .btn-primary:hover { background: color-mix(in srgb, var(--mint) 76%, #fff); }
+  /* Polished metal: a bright crown, a dark reflected band, then light off the floor. Text stays on the light tones. */
+  .btn-chrome {
+    color: #0b0f12;
+    border-color: #6c777d;
+    background: linear-gradient(180deg, #fbfdfd 0%, #dde4e7 38%, #a7b2b8 52%, #c6ced2 74%, #f1f4f5 100%);
+    box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgb(0 0 0 / 0.3);
+    transition: filter 160ms var(--out), transform 120ms var(--out);
+  }
+  .btn-chrome:hover { filter: brightness(1.09); }
+  .btn-chrome:active { filter: brightness(0.92); transform: translateY(1px); }
   .btn-line { border-color: var(--line); color: var(--ink); background: var(--surface); }
   .btn-line:hover { border-color: var(--muted); background: var(--elevated); }
   .link {

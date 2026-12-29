@@ -1,0 +1,13 @@
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 0.9375rem;
+  color: var(--muted);
+  transition: color 160ms var(--out);
+}
+.toggle:hover, .toggle[aria-pressed="true"] { color: var(--ink); }
+.toggle[aria-pressed="true"] svg { color: var(--mint); }
