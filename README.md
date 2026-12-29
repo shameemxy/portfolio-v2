@@ -6,7 +6,7 @@ The portfolio of Shameem Muhammed, full-stack and AI systems engineer. One page 
 
 - Next.js (App Router), React and TypeScript
 - Tailwind CSS v4 and CSS Modules
-- OGL for the 3D glass, GSAP ScrollTrigger and Lenis for scrolling
+- OGL for the 3D glass, Lenis for smooth scrolling
 - Neon Postgres in production, local JSON files in development
 - Zod for checking form input
 
