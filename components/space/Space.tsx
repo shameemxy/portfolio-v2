@@ -88,6 +88,7 @@ export function Space() {
         make(330, [0.35, 0.6], [0.14, 0.5], 0.015, 2),
         make(150, [0.45, 0.85], [0.22, 0.75], 0.04, 5),
         make(38, [0.6, 1.3], [0.4, 0.95], 0.085, 10),
+        make(9, [1.25, 1.75], [0.75, 1], 0.13, 17),
       ];
 
       // Baked once: a faint band of unresolved light with a darker lane of dust through it.
@@ -146,6 +147,14 @@ export function Space() {
           if (s.r < 0.7) {
             ctx.fillRect(x, y, s.r * 2, s.r * 2);
           } else {
+            // The few near stars carry a soft halo, which is what gives the field its depth.
+            if (s.r > 1.2) {
+              ctx.globalAlpha = 0.09;
+              ctx.beginPath();
+              ctx.arc(x, y, s.r * 4, 0, 6.2832);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+            }
             ctx.beginPath();
             ctx.arc(x, y, s.r, 0, 6.2832);
             ctx.fill();

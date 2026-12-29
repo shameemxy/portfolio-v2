@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { fizz } from "@/lib/sound";
 
 /* Everything below is in pixels of the 1280 x 717 hero art. */
 export const BOX = { x: 517, y: 250, w: 160, h: 252 };
@@ -33,6 +34,8 @@ type State = {
   cubes: { x: number; v: number }[];
   kicks: { at: number; i: number }[];
   bubbles: Bubble[];
+  /** Where the glass was touched: an expanding ripple and a short brightening. */
+  rings: { x: number; y: number; age: number; strength: number }[];
   last: number;
   hit: number;
   seed: number;
@@ -60,6 +63,7 @@ export function useMojito(
     cubes: Array.from({ length: 7 }, () => ({ x: 0, v: 0 })),
     kicks: [],
     bubbles: [],
+    rings: [],
     last: 0,
     hit: 0,
     seed: 1,
@@ -105,11 +109,13 @@ export function useMojito(
       const rattle = Math.max(...st.cubes.map((cube, i) => size(cube.x, cube.v, cubeFreq(i))));
       st.bubbles.forEach((b) => (b.age += elapsed));
       st.bubbles = st.bubbles.filter((b) => b.age < b.life + 0.11);
+      st.rings.forEach((ring) => (ring.age += elapsed));
+      st.rings = st.rings.filter((ring) => ring.age < 0.75);
 
       const items = markers.current?.querySelectorAll<HTMLElement>("[data-cube]");
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, cv.width, cv.height);
-      if (energy < 0.012 && rattle < 0.02 && !st.bubbles.length && !st.kicks.length) {
+      if (energy < 0.012 && rattle < 0.02 && !st.bubbles.length && !st.rings.length && !st.kicks.length) {
         st.x.fill(0);
         st.v.fill(0);
         st.cubes.forEach((cube) => (cube.x = cube.v = 0));
@@ -210,16 +216,37 @@ export function useMojito(
           ctx.fill();
         }
       }
+      ctx.globalAlpha = 1;
+      for (const ring of st.rings) {
+        const fade = Math.max(0, 1 - ring.age / 0.75) ** 1.6 * ring.strength;
+        ctx.globalCompositeOperation = "lighter";
+        const flash = ctx.createRadialGradient(ring.x, ring.y, 0, ring.x, ring.y, 62);
+        flash.addColorStop(0, `rgba(150,255,185,${(0.5 * fade).toFixed(3)})`);
+        flash.addColorStop(1, "rgba(150,255,185,0)");
+        ctx.fillStyle = flash;
+        ctx.fillRect(BOX.x, BOX.y, BOX.w, BOX.h);
+        ctx.globalCompositeOperation = "source-over";
+        for (let n = 0; n < 3; n++) {
+          const age = ring.age - n * 0.09;
+          if (age <= 0) continue;
+          ctx.beginPath();
+          ctx.ellipse(ring.x, ring.y, 4 + age * 120, (4 + age * 120) * 0.62, 0, 0, 6.2832);
+          ctx.lineWidth = 2.2 - n * 0.5;
+          ctx.strokeStyle = `rgba(232,255,238,${(0.85 * fade * (1 - n * 0.25)).toFixed(3)})`;
+          ctx.stroke();
+        }
+      }
       ctx.restore();
       frame.current = requestAnimationFrame(tick);
     },
     [canvas, markers],
   );
 
-  const stir = useCallback(() => {
+  /** `strength` 1 is a press, less is a passing hover. `at` is the pointer, if there was one. */
+  const stir = useCallback((strength = 1, at?: { clientX: number; clientY: number }) => {
     const cv = canvas.current;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      glow.current?.animate([{ opacity: 0 }, { opacity: 0.55 }, { opacity: 0 }], { duration: 700, easing: "ease-in-out" });
+      glow.current?.animate([{ opacity: 0 }, { opacity: 0.55 * strength }, { opacity: 0 }], { duration: 700, easing: "ease-in-out" });
       return;
     }
     if (!cv || !plate.current) return;
@@ -232,6 +259,17 @@ export function useMojito(
     const st = state.current;
     const now = performance.now();
     st.hit = now;
+    const box = cv.getBoundingClientRect();
+    // Keyboard presses carry no position, so they ripple from the middle of the drink.
+    const pointed = at && (at.clientX || at.clientY);
+    st.rings.push({
+      x: pointed ? BOX.x + ((at.clientX - box.left) / box.width) * BOX.w : MIDDLE,
+      y: pointed ? BOX.y + ((at.clientY - box.top) / box.height) * BOX.h : 390,
+      age: 0,
+      strength,
+    });
+    if (st.rings.length > 4) st.rings.shift();
+    fizz(strength);
     const rand = () => {
       st.seed = (st.seed * 16807) % 2147483647;
       return st.seed / 2147483647;
@@ -239,10 +277,10 @@ export function useMojito(
     // Push the way the drink is already moving, up to a ceiling, so repeat clicks add up without a jump.
     FREQ.forEach((f, i) => {
       const w = f * 6.283;
-      st.v[i] = (st.v[i] < 0 ? -1 : 1) * Math.min(MAX * w, Math.abs(st.v[i]) + PUSH[i] * w);
+      st.v[i] = (st.v[i] < 0 ? -1 : 1) * Math.min(MAX * w, Math.abs(st.v[i]) + PUSH[i] * w * strength * strength);
     });
-    st.cubes.forEach((_, i) => st.kicks.push({ at: now + i * 22, i }));
-    for (let i = 0; i < 32 && st.bubbles.length < 72; i++) {
+    if (strength >= 1) st.cubes.forEach((_, i) => st.kicks.push({ at: now + i * 22, i }));
+    for (let i = 0; i < 32 * strength && st.bubbles.length < 72; i++) {
       const big = rand();
       st.bubbles.push({
         x: rand() < 0.62 ? 533 + rand() * 58 : 592 + rand() * 72,

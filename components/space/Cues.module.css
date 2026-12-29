@@ -1,0 +1,11 @@
+.cues { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ring { position: absolute; right: 16px; top: 66px; width: 54px; opacity: 0.5; }
+.horizon { position: absolute; left: 0; width: 100%; bottom: 96px; height: 190px; fill: none; stroke: url(#horizon-gold); }
+.horizon path { vector-effect: non-scaling-stroke; }
+.haze { stroke-width: 26px; opacity: 0.13; filter: blur(14px); }
+.bloom { stroke-width: 7px; opacity: 0.34; filter: blur(4px); }
+.edge { stroke-width: 1.3px; opacity: 0.85; }
+@media (min-width: 1024px) {
+  .ring { right: auto; left: 45%; top: 12%; width: clamp(64px, 6vw, 100px); opacity: 0.66; }
+  .horizon { bottom: -10px; height: 32%; }
+}

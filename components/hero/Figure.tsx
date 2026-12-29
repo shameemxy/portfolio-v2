@@ -34,7 +34,7 @@ export function Figure() {
         <div className={s.plate}>
           <Image
             ref={image}
-            src="/images/hero-chrome.jpeg"
+            src="/images/hero-figure.webp"
             alt="A figure in a chrome hoodie holding a glass of iced mojito in front of their face, a steel watch on the wrist"
             fill
             preload
@@ -53,7 +53,14 @@ export function Figure() {
           <span ref={glow} aria-hidden="true" className={s.glow} />
         </div>
         <span data-hero-glass aria-hidden="true" className={s.glassBox} />
-        <button type="button" className={s.mojito} aria-label="Stir the mojito" onClick={stir} />
+        <button
+          type="button"
+          className={s.mojito}
+          aria-label="Stir the mojito"
+          onClick={(e) => stir(1, e)}
+          // Once per entry: a pointer resting on the glass does not keep stirring it.
+          onPointerEnter={(e) => e.pointerType === "mouse" && stir(0.55, e)}
+        />
         <WatchHud />
       </div>
       <nav aria-label="Jump to a project">

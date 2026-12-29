@@ -5,12 +5,12 @@
 .role { margin-top: 18px; font-size: 1.1875rem; font-weight: 600; }
 .line { margin-top: 8px; max-width: 30rem; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+.quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; margin-top: 10px; }
 .terminal {
   display: inline-flex;
   align-items: center;
   gap: 12px;
   min-height: 44px;
-  margin-top: 10px;
   color: var(--muted);
   font-size: 1rem;
   transition: color 160ms var(--out);
@@ -26,6 +26,24 @@
   color: var(--ink);
 }
 
+.copy h1 span {
+  display: block;
+  width: fit-content;
+  padding-bottom: 0.06em;
+  margin-bottom: -0.06em;
+  background: linear-gradient(180deg, #fff 14%, #dfe6e8 46%, #97a3a9 66%, #f2f5f6 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@media (min-width: 640px) { .quiet .sound { display: none; } }
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  :global(html[data-dive]) .hero { position: sticky; top: 0; }
+  :global(html[data-dive]) .copy { transform: translateY(calc(var(--lift, 0) * -60svh)); opacity: calc(1 - var(--lift, 0) * 1.25); }
+  :global(html[data-dive]) .markers li { opacity: calc(1 - var(--lift, 0) * 2.5); }
+}
+
 @media (pointer: coarse), (hover: none) {
   .terminal kbd { display: none; }
 }
@@ -33,15 +51,8 @@
 /* The figure box always has the art's own shape, so every percentage inside it tracks the picture. */
 .stage { --fig-w: clamp(700px, 178vw, 1240px); position: relative; margin-top: 6px; }
 .figure { position: relative; width: var(--fig-w); aspect-ratio: 1280 / 717; left: calc(50% - var(--fig-w) * 0.512); }
-.plate {
-  position: absolute;
-  inset: 0;
-  background: var(--void);
-  isolation: isolate;
-  -webkit-mask: url("/images/hero-mask.webp") 0 0 / 100% 100% no-repeat;
-  mask: url("/images/hero-mask.webp") 0 0 / 100% 100% no-repeat;
-}
-.art { object-fit: fill; mix-blend-mode: lighten; user-select: none; }
+.plate { position: absolute; inset: 0; isolation: isolate; }
+.art { object-fit: fill; user-select: none; }
 .slosh { position: absolute; pointer-events: none; }
 .glow {
   position: absolute;
