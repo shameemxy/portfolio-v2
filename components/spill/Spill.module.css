@@ -1,72 +1,115 @@
+/* Still version: an emerald pool with the finished cards. Narrow screens, reduced motion and no WebGL. */
 .wrap { position: relative; }
 .anchor { position: absolute; top: 0; left: 0; }
-.stage { position: relative; padding-top: calc(var(--nav-h) + 32px); }
-.canvas { display: none; }
-.head { display: grid; gap: 20px; }
-.words p { margin-top: 14px; max-width: 32rem; color: var(--muted); }
-.still { display: block; width: 100%; height: auto; }
-.cells { margin: 0; padding: 0; list-style: none; }
-.cell a { display: grid; color: var(--ink); text-decoration: none; transition: background-color 160ms var(--out), border-color 160ms var(--out); }
-.name { font-weight: 600; line-height: 1.25; }
-.tag { color: var(--muted); font-size: 0.9375rem; line-height: 1.35; }
-.cube { width: 26px; height: 26px; }
-.peek { display: none; }
-
-@media (max-width: 1023px) {
-  .cells { border-top: 1px solid var(--line); margin-top: 8px; }
-  .cell { border-bottom: 1px solid var(--line); }
-  .cell a { grid-template-columns: 26px 1fr; column-gap: 16px; align-items: center; min-height: 64px; padding: 10px 0; }
-  .cell a:hover { background: var(--surface); }
-  .cube { grid-column: 1; grid-row: 1 / span 2; }
-  .name { grid-column: 2; font-size: 1.0625rem; }
-  .tag { grid-column: 2; }
+.stage { position: relative; padding: 112px 0 96px; }
+.veil { display: none; }
+.sea { position: absolute; inset: 0; pointer-events: none; }
+.sea::before {
+  content: "";
+  position: absolute;
+  inset: 64px 0 0;
+  background: linear-gradient(180deg, #0a4a35 0%, #062a20 34%, #04150f 66%, var(--void) 100%);
 }
+.wave { position: absolute; left: 0; top: -2px; width: 100%; height: 68px; }
+.body { fill: #0a4a35; }
+.crest { fill: none; stroke: rgb(200 255 226 / 0.6); stroke-width: 1.4px; vector-effect: non-scaling-stroke; }
+.rays {
+  position: absolute;
+  inset: 64px 0 30%;
+  background: repeating-conic-gradient(from 148deg at 50% -18%, transparent 0 3.2deg, rgb(150 255 205 / 0.1) 4.6deg, transparent 6.4deg 10.5deg);
+  -webkit-mask: linear-gradient(#000 0%, rgb(0 0 0 / 0.5) 45%, transparent 92%);
+  mask: linear-gradient(#000 0%, rgb(0 0 0 / 0.5) 45%, transparent 92%);
+  filter: blur(7px);
+}
+.motes {
+  position: absolute;
+  inset: 90px 0 8%;
+  background-image:
+    radial-gradient(1.2px 1.2px at 23px 41px, rgb(190 255 220 / 0.55), transparent 100%),
+    radial-gradient(1px 1px at 131px 17px, rgb(190 255 220 / 0.4), transparent 100%),
+    radial-gradient(1.6px 1.6px at 71px 167px, rgb(190 255 220 / 0.3), transparent 100%),
+    radial-gradient(1px 1px at 197px 89px, rgb(190 255 220 / 0.45), transparent 100%);
+  background-size: 211px 193px, 157px 263px, 307px 229px, 271px 151px;
+  -webkit-mask: linear-gradient(#000 40%, transparent);
+  mask: linear-gradient(#000 40%, transparent);
+}
+.canvas { display: none; }
+.inner { position: relative; }
+.head p { margin-top: 14px; max-width: 34rem; color: #b7cac1; }
+.cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 28px 0 0; padding: 0; list-style: none; }
+.cell { --lx: 0; --ly: 0; }
+.cell:last-child { grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px); }
+.cell a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  min-height: 132px;
+  padding: 16px;
+  color: var(--ink);
+  text-decoration: none;
+  background: linear-gradient(152deg, rgb(160 255 215 / 0.14), rgb(5 34 25 / 0.7) 36%, rgb(3 22 16 / 0.78) 72%, rgb(120 240 190 / 0.12));
+  -webkit-backdrop-filter: blur(9px) saturate(1.3);
+  backdrop-filter: blur(9px) saturate(1.3);
+  transform: perspective(700px) rotateX(calc(var(--ly) * -6deg)) rotateY(calc(var(--lx) * 7deg)) translate(calc(var(--lx) * 5px), calc(var(--ly) * 5px));
+  transition: transform 500ms var(--out);
+}
+.cell a:focus-visible { outline: none; }
+.edge { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.rim { fill: none; stroke: rgb(214 255 234 / 0.62); stroke-width: 2px; vector-effect: non-scaling-stroke; transition: stroke 200ms var(--out); }
+.facet { fill: rgb(200 255 230 / 0.055); stroke: rgb(214 255 234 / 0.16); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.cell a:hover .rim { stroke: #fff; }
+.cell a:focus-visible .rim { stroke: var(--mint); stroke-width: 6px; }
+.name { position: relative; font-weight: 600; font-size: 1.125rem; line-height: 1.25; }
+.tag { position: relative; margin-top: 4px; color: #c3d6cc; font-size: 0.9375rem; line-height: 1.35; }
 
 @media (min-width: 1024px) {
-  .stage { padding-bottom: 24px; }
-  .head { grid-template-columns: 1fr minmax(0, 640px); align-items: end; }
-  .words { align-self: center; }
-  .cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-  .cell a {
-    height: 288px;
-    grid-template-rows: auto minmax(3.8rem, auto) minmax(0, 1fr) auto;
-    row-gap: 6px;
-    padding: 16px 12px 14px 14px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-  }
-  .cell a:hover { background: var(--elevated); border-color: var(--muted); }
-  .cell a:focus-visible { outline-offset: 2px; }
-  /* A dim cut of the project's own screen; it wakes up when the tile is pointed at. */
-  .peek { display: block; min-height: 0; margin-bottom: 8px; border: 1px solid var(--line); background: var(--void); overflow: hidden; }
-  .peek img { display: block; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.5) saturate(0.6); transition: filter 260ms var(--out); }
-  .cell a:hover .peek img, .cell a:focus-visible .peek img { filter: none; }
-  .bars { display: grid; align-content: center; gap: 16px; height: 100%; padding: 0 12px; }
-  .bars i { display: block; height: 3px; background: var(--muted); opacity: 0.55; transition: opacity 260ms var(--out); }
-  .cell a:hover .bars i, .cell a:focus-visible .bars i { opacity: 1; }
+  .stage { padding: 140px 0 150px; }
+  .cells { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 40px 28px; margin-top: 44px; }
+  .cell, .cell:last-child { grid-column: span 2; width: auto; justify-self: stretch; }
+  .cell:nth-child(5) { grid-column: 2 / span 2; }
+  .cell:nth-child(2) { translate: 0 -14px; }
+  .cell:nth-child(3) { translate: 0 10px; }
+  .cell:nth-child(4) { translate: 0 -6px; }
+  .cell:nth-child(6) { translate: 0 16px; }
+  .cell a { min-height: 176px; padding: 22px; }
+  .name { font-size: 1.375rem; }
 }
 
+/* The dive: the hero stays put while the stage plays over it. */
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  .wrap[data-live] { height: 200svh; }
-  .wrap[data-live] .anchor { top: 100svh; }
-  .wrap[data-live] .stage {
-    --zone: calc(clamp(200px, 38svh, 350px) * 1.05 + 30px - min(var(--gutter), 50px));
+  :global(html[data-dive]) .wrap {
+    --hero-h: max(600px, min(100svh, 74vw));
+    height: 390svh;
+    margin-top: calc(-1 * var(--hero-h));
+    pointer-events: none;
+  }
+  :global(html[data-dive]) .anchor { top: calc(100% - 100svh); }
+  :global(html[data-dive]) .stage {
+    --dim: 0;
+    --water: 1.06;
+    --rays: 0;
+    --heading: 0;
+    --t: 0;
     position: sticky;
     top: 0;
     height: 100svh;
-    min-height: 0;
     padding: 0;
     overflow: hidden;
+    z-index: 5;
   }
-  .wrap[data-live] .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .wrap[data-live] .still { display: none; }
-  .wrap[data-live] .inner { position: relative; height: 100%; }
-  .wrap[data-live] .head { display: block; padding-top: clamp(84px, 16svh, 190px); }
-  .wrap[data-live] .cells { position: absolute; left: 0; right: var(--zone); bottom: clamp(48px, 17svh, 190px); margin: 0; }
-  .wrap[data-live] .cell a { height: clamp(196px, 31svh, 300px); }
-}
-
-@media (min-width: 1024px) and (max-height: 800px) {
-  .wrap[data-live] .cube { display: none; }
-  .wrap[data-live] .peek { margin-bottom: 0; }
+  :global(html[data-dive]) .veil { display: block; position: absolute; inset: 0; background: var(--void); opacity: calc(var(--dim) * 0.8); }
+  :global(html[data-dive]) .sea { top: 0; height: 118%; bottom: auto; transform: translateY(calc(var(--water) * 100svh)); }
+  :global(html[data-dive]) .sea::before { inset: 80px 0 0; background: linear-gradient(180deg, rgb(10 74 53 / 0.9) 0%, #073526 20%, #04150f 62%, var(--void) 86%); }
+  :global(html[data-dive]) .wave { height: 84px; }
+  :global(html[data-dive]) .body { fill: rgb(10 74 53 / 0.9); }
+  :global(html[data-dive]) .rays { inset: 12% 0 24%; opacity: var(--rays); transform: translateX(calc((var(--t) - 0.75) * 90px)); }
+  :global(html[data-dive]) .motes { inset: 14% 0 6%; background-position: 0 calc(var(--t) * -240px); }
+  :global(html[data-dive]) .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+  :global(html[data-dive]) .inner { height: 100%; display: flex; flex-direction: column; justify-content: center; padding-top: var(--nav-h); }
+  :global(html[data-dive]) .head { opacity: var(--heading); }
+  :global(html[data-dive]) .cells { margin-top: clamp(28px, 5svh, 56px); }
+  :global(html[data-dive]) .cell { opacity: 0; }
+  :global(html[data-dive]) .cell a { min-height: clamp(128px, 20svh, 190px); }
 }

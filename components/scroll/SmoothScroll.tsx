@@ -20,13 +20,28 @@ export function SmoothScroll() {
         lerp: 0.12,
         prevent: (node) => Boolean(node.closest?.("dialog, [data-scroll-inside]")),
       });
-      const tick = (time: number) => lenis.raf(time * 1000);
+      // Frames are asked for only while a scroll is in flight, so a page at rest does nothing.
+      let frame = 0;
+      const loop = (time: number) => {
+        lenis.raf(time);
+        frame = lenis.isScrolling ? requestAnimationFrame(loop) : 0;
+      };
+      const wake = () => {
+        if (frame) return;
+        // Resets the clock first, or the idle time would count as one huge step.
+        lenis.raf(performance.now());
+        frame = requestAnimationFrame(loop);
+      };
+      const scrollTo = lenis.scrollTo.bind(lenis);
+      lenis.scrollTo = (...args: Parameters<typeof scrollTo>) => {
+        wake();
+        scrollTo(...args);
+      };
+      lenis.on("virtual-scroll", wake);
       lenis.on("scroll", ScrollTrigger.update);
-      gsap.ticker.add(tick);
-      gsap.ticker.lagSmoothing(0);
       setLenis(lenis);
       return () => {
-        gsap.ticker.remove(tick);
+        cancelAnimationFrame(frame);
         lenis.destroy();
         setLenis(null);
       };

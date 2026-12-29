@@ -42,18 +42,16 @@ void main() {
 }`;
 
 const COLORS = /* glsl */ `
-const vec3 VOID = vec3(0.020, 0.027, 0.035);
-const vec3 SURFACE = vec3(0.047, 0.063, 0.078);
-const vec3 LINE = vec3(0.169, 0.204, 0.231);
+const vec3 VOID = vec3(0.012, 0.055, 0.042);
 const vec3 INK = vec3(0.933, 0.949, 0.941);
-const vec3 MOJITO = vec3(0.486, 1.0, 0.420);
-// A dark studio: one soft box up and to the left, a thin kicker on the right, green light from the floor.
+const vec3 MOJITO = vec3(0.40, 0.95, 0.60);
+// A dark studio: one soft box up and to the left, a thin kicker on the right, green light from below.
 vec3 studio(vec3 d) {
   vec3 c = VOID;
-  c += vec3(0.66, 0.74, 0.77) * smoothstep(0.50, 0.97, dot(d, normalize(vec3(-0.58, 0.70, 0.42))));
-  c += vec3(0.20, 0.25, 0.28) * smoothstep(0.78, 0.97, dot(d, normalize(vec3(0.82, 0.18, 0.54))));
-  c += vec3(0.075, 0.09, 0.10) * exp(-abs(d.y) * 5.0);
-  c += MOJITO * smoothstep(-0.05, -0.95, d.y) * 0.46;
+  c += vec3(0.80, 0.90, 0.88) * smoothstep(0.55, 0.97, dot(d, normalize(vec3(-0.58, 0.70, 0.42))));
+  c += vec3(0.24, 0.38, 0.34) * smoothstep(0.76, 0.97, dot(d, normalize(vec3(0.82, 0.18, 0.54))));
+  c += vec3(0.04, 0.12, 0.09) * exp(-abs(d.y) * 5.0);
+  c += MOJITO * smoothstep(-0.05, -0.95, d.y) * 0.34;
   return c;
 }
 `;
@@ -66,47 +64,44 @@ in vec3 vLocal;
 uniform mat3 uNormal;
 uniform vec3 uEye;
 uniform float uFlat;
-uniform float uWet;
-uniform float uFloor;
-uniform float uSize;
+uniform float uAlpha;
 out vec4 color;
 ${COLORS}
+float cloud(vec3 p) {
+  return sin(p.x * 5.1 + sin(p.y * 4.3)) * sin(p.y * 6.2 + sin(p.z * 3.7)) * sin(p.z * 4.6 + p.x * 2.0);
+}
 void main() {
-  vec3 n = normalize(vNormal);
+  // A little unevenness, so the faces read as frozen water and not as flat polygons.
+  vec3 n = normalize(vNormal + uNormal * vec3(cloud(vLocal), cloud(vLocal.yzx), cloud(vLocal.zxy)) * 0.22 * (1.0 - uFlat));
   vec3 v = normalize(uEye - vWorld);
   float facing = clamp(dot(n, v), 0.0, 1.0);
 
   // Follow the view ray through the ice to the face it leaves by, so the far edges show inside.
   vec3 into = refract(-v, n, 0.77);
-  vec3 ray = transpose(uNormal) * into;
-  ray += vec3(1e-4);
+  vec3 ray = transpose(uNormal) * into + vec3(1e-4);
   vec3 reachable = (sign(ray) - vLocal) / ray;
   float path = max(0.0, min(reachable.x, min(reachable.y, reachable.z)));
   vec3 leave = vLocal + ray * path;
-  vec3 face = step(reachable, vec3(path + 1e-4)) * sign(ray);
-  vec3 back = normalize(uNormal * face);
+  vec3 back = normalize(uNormal * (step(reachable, vec3(path + 1e-4)) * sign(ray)));
   vec3 outward = refract(into, -back, 1.3);
   if (dot(outward, outward) < 0.01) outward = reflect(into, -back);
   vec3 a = abs(leave);
-  float second = a.x + a.y + a.z - max(a.x, max(a.y, a.z)) - min(a.x, min(a.y, a.z));
-  vec3 inside = studio(normalize(outward)) * exp(-path * vec3(0.42, 0.30, 0.34));
-  inside += vec3(0.16, 0.20, 0.205) * smoothstep(0.80, 0.97, second) * 0.55;
+  float farEdge = smoothstep(0.78, 0.98, a.x + a.y + a.z - max(a.x, max(a.y, a.z)) - min(a.x, min(a.y, a.z)));
+  vec3 b = abs(vLocal);
+  float nearEdge = smoothstep(0.70, 0.94, b.x + b.y + b.z - max(b.x, max(b.y, b.z)) - min(b.x, min(b.y, b.z)));
 
-  // Matte skin over it: broad light only, no hot spots.
-  float key = clamp(dot(n, normalize(vec3(-0.5, 0.78, 0.42))), 0.0, 1.0);
-  float side = clamp(dot(n, normalize(vec3(0.62, 0.05, 0.78))), 0.0, 1.0);
-  vec3 skin = mix(SURFACE * 1.2, vec3(0.62, 0.69, 0.715), pow(key, 1.4)) + LINE * 0.75 * side;
-  float edge = pow(1.0 - facing, 3.0);
-  inside = mix(vec3(dot(inside, vec3(0.30, 0.45, 0.25))), inside, 0.55);
-  vec3 tone = mix(inside, skin, 0.52) + studio(reflect(-v, n)) * (0.05 + 0.45 * edge);
+  float fresnel = pow(1.0 - facing, 2.6);
+  float frost = smoothstep(0.1, 0.8, cloud(leave * 0.8 + 0.3));
+  vec3 tone = studio(normalize(outward)) * vec3(0.55, 0.95, 0.80) + studio(reflect(-v, n)) * (0.10 + 0.80 * fresnel);
+  tone += MOJITO * (farEdge * 0.34 + frost * 0.10) + INK * nearEdge * 0.34;
+  float alpha = clamp(0.30 + fresnel * 0.6 + nearEdge * 0.3 + farEdge * 0.2 + frost * 0.14, 0.0, 0.95);
 
-  float under = clamp(dot(n, normalize(vec3(0.66, -0.55, 0.40))), 0.0, 1.0);
-  float near = exp(-max(0.0, vWorld.y - uFloor) / (uSize * 0.75));
-  float air = exp(-max(0.0, vWorld.y - uFloor) / (uSize * 6.0));
-  tone += MOJITO * (pow(under, 2.2) * 0.46 * (0.35 + 0.65 * air) + near * 0.12 + edge * 0.14);
-  tone = mix(tone, tone * vec3(0.45, 1.0, 0.45) + MOJITO * 0.22, uWet);
-  tone = mix(tone, SURFACE, uFlat);
-  color = vec4(tone, 1.0);
+  // Flattened, it is a thin clear pane with a hairline edge, ready to hand over to the card.
+  float rim = smoothstep(0.965, 1.0, max(b.x, b.y));
+  vec3 pane = mix(vec3(0.05, 0.19, 0.14), INK * 0.8, rim);
+  tone = mix(tone, pane, uFlat);
+  alpha = mix(alpha, mix(0.45, 0.85, rim), uFlat) * uAlpha;
+  color = vec4(min(tone, vec3(1.0)) * alpha, alpha);
 }`;
 
 const LIQUID_FRAGMENT = /* glsl */ `#version 300 es
@@ -117,6 +112,7 @@ uniform vec3 uEye;
 uniform float uLevel;
 uniform float uSize;
 uniform float uCap;
+uniform float uAlpha;
 out vec4 color;
 ${COLORS}
 void main() {
@@ -131,7 +127,7 @@ void main() {
     float wall = exp(-below * 0.16);
     vec3 top = mix(vec3(0.045, 0.30, 0.085), vec3(0.20, 0.66, 0.21), smoothstep(uSize * 0.55, 0.0, below));
     top += sky * 0.55 + MOJITO * wall * 0.42;
-    color = vec4(top, 1.0) * 0.94;
+    color = vec4(top, 1.0) * 0.94 * uAlpha;
     return;
   }
   vec3 n = normalize(vNormal);
@@ -143,7 +139,7 @@ void main() {
   tone = mix(tone, lit * 0.95, smoothstep(0.85, 1.35, d) * 0.7);
   tone = mix(tone * 0.42, tone, smoothstep(0.05, 0.7, face));
   tone += MOJITO * exp(-below * 0.35) * 0.55;
-  color = vec4(tone, 1.0) * 0.74;
+  color = vec4(tone, 1.0) * 0.74 * uAlpha;
 }`;
 
 const GLASS_FRAGMENT = /* glsl */ `#version 300 es
@@ -152,6 +148,7 @@ in vec3 vWorld;
 in vec3 vNormal;
 uniform vec3 uEye;
 uniform float uBack;
+uniform float uAlpha;
 out vec4 color;
 ${COLORS}
 float strip(vec3 r, float at, float width) {
@@ -170,7 +167,7 @@ void main() {
   float below = pow(clamp(-n.y * 0.5 + 0.5, 0.0, 1.0), 4.0);
   vec3 light = INK * (rim * 0.62 + soft + top) + MOJITO * (below * (0.10 + rim * 0.55));
   float alpha = clamp(rim * 0.55 + soft * 0.5 + 0.035, 0.0, 0.85);
-  color = vec4(light, alpha) * mix(1.0, 0.45, uBack);
+  color = vec4(light, alpha) * mix(1.0, 0.45, uBack) * uAlpha;
 }`;
 
 const STREAM_VERTEX = /* glsl */ `#version 300 es
@@ -194,56 +191,14 @@ const STREAM_FRAGMENT = /* glsl */ `#version 300 es
 precision highp float;
 in vec3 vNormal;
 in float vAlong;
+uniform float uAlpha;
 out vec4 color;
 ${COLORS}
 void main() {
   float face = clamp(vNormal.z, 0.0, 1.0);
   float gleam = smoothstep(0.55, 0.9, dot(normalize(vNormal), normalize(vec3(-0.6, 0.0, 0.8))));
   vec3 tone = mix(vec3(0.05, 0.34, 0.10), vec3(0.30, 0.84, 0.29), face) + INK * gleam * 0.22;
-  color = vec4(tone, 1.0) * 0.86;
-}`;
-
-const PUDDLE_VERTEX = /* glsl */ `#version 300 es
-in vec3 position;
-uniform mat4 uView;
-uniform vec4 uSpan;
-out vec2 vAt;
-void main() {
-  float x = mix(uSpan.x - 60.0, uSpan.y + 60.0, position.x);
-  float z = position.z * 110.0;
-  vAt = vec2(x, z);
-  gl_Position = uView * vec4(x, uSpan.z, z, 1.0);
-}`;
-
-const PUDDLE_FRAGMENT = /* glsl */ `#version 300 es
-precision highp float;
-in vec2 vAt;
-uniform vec4 uSpan;
-uniform float uAmount;
-uniform float uSize;
-out vec4 color;
-${COLORS}
-void main() {
-  float span = uSpan.y - uSpan.x;
-  float front = uSpan.y - span * uAmount;
-  float along = (uSpan.y - vAt.x) / span;
-  float wave = sin(vAt.x * 0.017) * 7.0 + sin(vAt.x * 0.0083 + 0.6) * 11.0;
-  float width = (uSize * mix(0.50, 0.16, smoothstep(0.0, 0.95, along)) + wave * 0.8) * smoothstep(0.0, 0.16, uAmount);
-  width = max(width, 7.0 * smoothstep(0.0, 0.1, uAmount));
-  float nose = clamp((vAt.x - front) / (width * 1.5), 0.0, 1.0);
-  float tail = clamp((uSpan.y + 34.0 - vAt.x) / (width * 1.2), 0.0, 1.0);
-  width *= sqrt(nose * (2.0 - nose)) * sqrt(tail * (2.0 - tail));
-  float inside = width - abs(vAt.y - 14.0);
-  if (inside <= 0.0 || uAmount <= 0.001) discard;
-  float body = smoothstep(0.0, 5.0, inside);
-  // The rim of the puddle curves down to the floor and catches the light; the middle stays dark and clear.
-  float bead = exp(-pow((inside - 5.0) / 4.5, 2.0));
-  float far = smoothstep(10.0, -20.0, vAt.y);
-  float sheen = smoothstep(0.35, 0.95, sin(vAt.x * 0.013 + vAt.y * 0.03 + 1.1) * 0.5 + 0.5);
-  vec3 tone = mix(vec3(0.022, 0.135, 0.045), vec3(0.075, 0.36, 0.11), far * 0.7 + 0.3 * smoothstep(1.0, 0.0, along));
-  tone += vec3(0.16, 0.30, 0.18) * sheen * far * 0.5;
-  tone += MOJITO * bead * (0.07 + 0.50 * far);
-  color = vec4(tone, 1.0) * body * 0.92;
+  color = vec4(tone, 1.0) * 0.86 * uAlpha;
 }`;
 
 type Gl = Renderer["gl"];
@@ -368,7 +323,7 @@ const idle = () =>
 
 export type SpillScene = {
   setLayout: (layout: Layout) => void;
-  render: (t: number, lookX: number) => Pose;
+  render: (t: number) => Pose;
   destroy: () => void;
 };
 
@@ -399,22 +354,23 @@ export async function createSpillScene(canvas: HTMLCanvasElement, options: { max
     return program;
   };
 
-  const cubeUniforms = { ...shared, ...model(), uFlat: { value: 0 }, uWet: { value: 0 }, uFloor: { value: 0 }, uSize: { value: 1 } };
-  const cubeProgram = new Program(gl, { vertex: CUBE_VERTEX, fragment: CUBE_FRAGMENT, uniforms: cubeUniforms, cullFace: gl.BACK });
+  const cubeUniforms = { ...shared, ...model(), uFlat: { value: 0 }, uAlpha: { value: 1 } };
+  const cubeProgram = blended(CUBE_VERTEX, CUBE_FRAGMENT, cubeUniforms, gl.BACK);
+  const glassAlpha = { value: 0 };
   const cubeMeshes = Array.from({ length: 7 }, (_, i) => new Mesh(gl, { geometry: cubeGeometry(gl, i + 1), program: cubeProgram }));
   await idle();
 
   const body = model();
   const liquidGeometry = lathe(gl, INNER.map(([r, y]) => [r * 0.992, y + 0.4]).concat([[0, 250.4]]), 72);
-  const level = { uLevel: { value: 0 }, uSize: { value: 1 } };
+  const level = { uLevel: { value: 0 }, uSize: { value: 1 }, uAlpha: glassAlpha };
   const liquidCap = new Mesh(gl, { geometry: liquidGeometry, program: blended(VERTEX, LIQUID_FRAGMENT, { ...shared, ...body, ...level, uCap: { value: 1 } }, gl.FRONT) });
   const liquidSide = new Mesh(gl, { geometry: liquidGeometry, program: blended(VERTEX, LIQUID_FRAGMENT, { ...shared, ...body, ...level, uCap: { value: 0 } }, gl.BACK) });
   await idle();
 
   const shell = lathe(gl, OUTER, 96);
   const lining = lathe(gl, INNER, 96);
-  const glassBack = blended(VERTEX, GLASS_FRAGMENT, { ...shared, ...body, uBack: { value: 1 } }, gl.FRONT);
-  const glassFront = blended(VERTEX, GLASS_FRAGMENT, { ...shared, ...body, uBack: { value: 0 } }, gl.BACK);
+  const glassBack = blended(VERTEX, GLASS_FRAGMENT, { ...shared, ...body, uBack: { value: 1 }, uAlpha: glassAlpha }, gl.FRONT);
+  const glassFront = blended(VERTEX, GLASS_FRAGMENT, { ...shared, ...body, uBack: { value: 0 }, uAlpha: glassAlpha }, gl.BACK);
   const glassMeshes = [
     new Mesh(gl, { geometry: shell, program: glassBack }),
     new Mesh(gl, { geometry: lining, program: glassBack }),
@@ -429,20 +385,11 @@ export async function createSpillScene(canvas: HTMLCanvasElement, options: { max
     const p = y * 17 + a;
     tubeIndex.push(p, p + 1, p + 17, p + 17, p + 1, p + 18);
   }
-  const streamUniforms = { uView: shared.uView, uFrom: { value: new Float32Array(3) }, uShape: { value: new Float32Array(3) } };
+  const streamUniforms = { uView: shared.uView, uFrom: { value: new Float32Array(3) }, uShape: { value: new Float32Array(3) }, uAlpha: glassAlpha };
   const stream = new Mesh(gl, {
     geometry: new Geometry(gl, { position: { size: 3, data: new Float32Array(tube) }, index: { data: new Uint16Array(tubeIndex) } }),
     program: blended(STREAM_VERTEX, STREAM_FRAGMENT, streamUniforms, false),
   });
-  const puddleUniforms = { uView: shared.uView, uSpan: { value: new Float32Array(4) }, uAmount: { value: 0 }, uSize: level.uSize };
-  const puddle = new Mesh(gl, {
-    geometry: new Geometry(gl, {
-      position: { size: 3, data: new Float32Array([0, 0, -1, 1, 0, -1, 1, 0, 1, 0, 0, 1]) },
-      index: { data: new Uint16Array([0, 1, 2, 0, 2, 3]) },
-    }),
-    program: blended(PUDDLE_VERTEX, PUDDLE_FRAGMENT, puddleUniforms, false),
-  });
-
   let layout: Layout | null = null;
 
   const place = (target: { uModel: { value: Float32Array }; uNormal: { value: Float32Array } }, pos: number[], rot: Quat, scale: number[]) => {
@@ -462,9 +409,9 @@ export async function createSpillScene(canvas: HTMLCanvasElement, options: { max
 
   /* The camera looks straight ahead from above, with a shifted lens: the plane z = 0 lands on exact CSS
      pixels, so a cube that stops there lines up with the link underneath it. */
-  const aim = (l: Layout, lookX: number, floor: number) => {
-    const ex = lookX * 150;
-    const ey = floor + EYE_UP;
+  const aim = (l: Layout) => {
+    const ex = 0;
+    const ey = EYE_UP - l.h / 2;
     const near = DISTANCE - 900;
     const far = DISTANCE + 900;
     const a = (far + near) / (far - near);
@@ -488,47 +435,49 @@ export async function createSpillScene(canvas: HTMLCanvasElement, options: { max
       renderer.dpr = Math.min(window.devicePixelRatio || 1, options.maxDpr);
       renderer.setSize(next.w, next.h);
     },
-    render(t, lookX) {
+    render(t) {
       if (!layout) throw new Error("Layout is not set");
       const pose = poseAt(layout, t);
       const k = pose.glass.k;
-      aim(layout, lookX, pose.floor);
+      aim(layout);
       renderer.bindFramebuffer();
       renderer.setViewport(gl.canvas.width, gl.canvas.height);
       renderer.setDepthMask(true);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      glassAlpha.value = pose.glass.alpha;
 
-      cubeUniforms.uFloor.value = pose.floor;
-      pose.cubes.forEach((c, i) => {
-        if (c.reveal >= 1) return;
+      const cube = (i: number) => {
+        const c = pose.cubes[i];
+        if (c.alpha <= 0.004) return;
         place(cubeUniforms, c.pos, c.rot, c.half);
         cubeUniforms.uFlat.value = c.flat;
-        cubeUniforms.uWet.value = c.wet;
-        cubeUniforms.uSize.value = 43 * k;
+        cubeUniforms.uAlpha.value = c.alpha;
         cubeMeshes[i].draw();
-      });
+      };
+      // Far cubes first, because every surface here lets light through.
+      const order = pose.cubes.map((_, i) => i).sort((a, b) => pose.cubes[a].pos[2] - pose.cubes[b].pos[2]);
 
-      puddleUniforms.uSpan.value.set([pose.puddle.left, pose.puddle.right, pose.floor, 0]);
-      puddleUniforms.uAmount.value = pose.puddle.amount;
-      level.uSize.value = 130 * k;
-      if (pose.puddle.amount > 0.001) puddle.draw();
-
+      const glass = pose.glass.alpha > 0.004;
       place(body, pose.glass.pos, pose.glass.rot, [k, k, k]);
       level.uLevel.value = pose.level;
-      glassMeshes[0].draw();
-      liquidCap.draw();
-      liquidSide.draw();
-      if (pose.stream.flow > 0.01) {
-        streamUniforms.uFrom.value.set(pose.stream.from);
-        streamUniforms.uShape.value.set([pose.stream.reach, pose.stream.drop, 12 * k * pose.stream.flow]);
-        stream.draw();
+      level.uSize.value = 130 * k;
+      if (glass) glassMeshes[0].draw();
+      order.forEach(cube);
+      if (glass) {
+        liquidCap.draw();
+        liquidSide.draw();
+        if (pose.stream.flow > 0.01) {
+          streamUniforms.uFrom.value.set(pose.stream.from);
+          streamUniforms.uShape.value.set([pose.stream.reach, pose.stream.drop, 12 * k * pose.stream.flow]);
+          stream.draw();
+        }
+        glassMeshes[1].draw();
+        glassMeshes[2].draw();
       }
-      glassMeshes[1].draw();
-      glassMeshes[2].draw();
       return pose;
     },
     destroy() {
-      const meshes = [...cubeMeshes, liquidCap, liquidSide, ...glassMeshes, stream, puddle];
+      const meshes = [...cubeMeshes, liquidCap, liquidSide, ...glassMeshes, stream];
       new Set(meshes.map((m) => m.geometry)).forEach((g) => g.remove());
       new Set(meshes.map((m) => m.program)).forEach((p) => p.remove());
       gl.getExtension("WEBGL_lose_context")?.loseContext();

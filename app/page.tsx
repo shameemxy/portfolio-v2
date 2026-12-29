@@ -20,9 +20,14 @@ export default function Home() {
       <SmoothScroll />
       <Nav />
       <main id="main">
-        <Hero />
-        <section aria-labelledby="work-title">
-          <Spill />
+        {/* The hero and the dive share a box, so the hero can stay put while the glass pours over it. */}
+        <div>
+          <Hero />
+          <section aria-labelledby="work-title">
+            <Spill />
+          </section>
+        </div>
+        <section aria-label="Project details">
           <ProjectList />
         </section>
         <Achievements />

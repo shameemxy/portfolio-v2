@@ -2,157 +2,209 @@
 
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import Image from "next/image";
 import { useEffect, useRef } from "react";
-import { IceCube } from "@/components/hero/IceCube";
+import { getLenis } from "@/components/scroll/lenis";
 import { projects } from "@/lib/projects";
-import type { Layout } from "./choreography";
+import { pour } from "@/lib/sound";
+import { POUR_AT, revealAt, scene2d, type Layout } from "./choreography";
 import type { SpillScene } from "./scene";
 import s from "./Spill.module.css";
 
 gsap.registerPlugin(ScrollTrigger);
 
+const LIVE = "(min-width: 1024px) and (prefers-reduced-motion: no-preference)";
+
 const whenIdle = (run: () => void) => {
-  if ("requestIdleCallback" in window) return window.requestIdleCallback(run, { timeout: 2500 });
-  return setTimeout(run, 400) as unknown as number;
+  if ("requestIdleCallback" in window) return window.requestIdleCallback(run, { timeout: 1500 });
+  return setTimeout(run, 300) as unknown as number;
 };
 
-/** The glass tips over and its seven cubes become the seven links. Without motion it is a still and a plain index. */
+/** Chipped outlines in percent, so no two shards match. */
+const shards = [
+  "7,0 91,0 100,12 100,86 94,100 12,100 0,89 0,11",
+  "11,0 96,0 100,7 99,91 89,100 5,100 0,93 0,15",
+  "5,0 86,0 100,17 100,93 93,100 9,100 0,84 1,7",
+  "9,1 94,0 100,9 100,82 86,100 6,99 0,91 0,13",
+  "13,0 92,0 100,11 99,90 95,100 8,100 0,87 0,18",
+  "6,0 89,0 100,14 100,89 90,100 15,100 0,82 0,8",
+  "8,0 95,0 100,8 100,85 91,100 7,100 0,92 0,12",
+];
+const clip = (points: string) => `polygon(${points.split(" ").map((p) => p.replace(",", "% ") + "%").join(",")})`;
+
+/**
+ * The glass leaves the hero, pours, the screen goes under, and the seven cubes become seven cards.
+ * Without motion, a wide screen or WebGL it is a still emerald section with the finished cards.
+ */
 export function Spill() {
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
 
+  // Cards lean toward the pointer. CSS eases them, so nothing loops and they rest when it does.
   useEffect(() => {
+    const el = list.current;
+    if (!el || !window.matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)").matches) return;
+    let frame = 0;
+    let x = 0;
+    let y = 0;
+    const apply = () => {
+      frame = 0;
+      for (const cell of el.children as HTMLCollectionOf<HTMLElement>) {
+        const r = cell.getBoundingClientRect();
+        const dx = Math.max(-1, Math.min(1, (x - r.left - r.width / 2) / 420));
+        const dy = Math.max(-1, Math.min(1, (y - r.top - r.height / 2) / 420));
+        cell.style.setProperty("--lx", dx.toFixed(3));
+        cell.style.setProperty("--ly", dy.toFixed(3));
+      }
+    };
+    const onMove = (e: PointerEvent) => {
+      x = e.clientX;
+      y = e.clientY;
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    const section = stage.current!;
+    section.parentElement!.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      section.parentElement?.removeEventListener("pointermove", onMove);
+    };
+  }, []);
+
+  useEffect(() => {
+    const html = document.documentElement;
     const mm = gsap.matchMedia();
-    mm.add("(min-width: 1024px) and (prefers-reduced-motion: no-preference)", () => {
+    mm.add(LIVE, () => {
       const wrapEl = wrap.current;
       const stageEl = stage.current;
       const listEl = list.current;
-      if (!wrapEl || !stageEl || !listEl) return;
+      const hero = document.querySelector<HTMLElement>("[data-hero]");
+      if (!wrapEl || !stageEl || !listEl || !hero || !("WebGL2RenderingContext" in window)) return;
+      html.dataset.dive = "on";
       // Made here rather than in the markup, because a disposed WebGL canvas can't be used again.
       const canvasEl = document.createElement("canvas");
       canvasEl.className = s.canvas;
       canvasEl.setAttribute("aria-hidden", "true");
-      stageEl.prepend(canvasEl);
+      stageEl.querySelector(`.${s.sea}`)!.after(canvasEl);
 
       const cells = Array.from(listEl.children) as HTMLElement[];
       let scene: SpillScene | null = null;
       let trigger: ScrollTrigger | null = null;
-      let watcher: IntersectionObserver | null = null;
       let disposed = false;
+      let still = false;
       let frame = 0;
       let progress = 0;
-      let look = 0;
-      let lookTarget = 0;
-      let visible = false;
+      let drawn = -1;
 
       const measure = (): Layout => {
-        const box = stageEl.getBoundingClientRect();
-        const row = listEl.getBoundingClientRect();
-        const glass = Math.min(350, Math.max(200, box.height * 0.38));
+        const h = hero.getBoundingClientRect();
+        const g = hero.querySelector("[data-hero-glass]")!.getBoundingClientRect();
+        const row = listEl.offsetParent === stageEl ? { x: 0, y: 0 } : { x: (listEl.offsetParent as HTMLElement).offsetLeft, y: (listEl.offsetParent as HTMLElement).offsetTop };
         return {
-          w: box.width,
-          h: box.height,
-          floor: row.bottom - box.top,
-          // The glass may lean into the page margin, but never touches the depth line.
-          right: Math.min(row.right - box.left + 90 + glass * 1.05, box.width - 30),
-          glass,
-          cells: cells.map((cell) => {
-            const r = cell.getBoundingClientRect();
-            return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2, w: r.width, h: r.height };
-          }),
+          w: stageEl.clientWidth,
+          h: stageEl.clientHeight,
+          hero: { x: g.left - h.left + g.width / 2, y: g.top - h.top + g.height / 2, w: g.width, h: g.height },
+          // Offsets ignore the lean on each card, so the slabs line up with where the cards rest.
+          cells: cells.map((cell) => ({
+            x: row.x + listEl.offsetLeft + cell.offsetLeft + cell.offsetWidth / 2,
+            y: row.y + listEl.offsetTop + cell.offsetTop + cell.offsetHeight / 2,
+            w: cell.offsetWidth,
+            h: cell.offsetHeight,
+          })),
         };
       };
 
       const paint = () => {
         frame = 0;
-        if (!scene || !visible) return;
-        look += (lookTarget - look) * 0.12;
-        const pose = scene.render(progress, look);
-        pose.cubes.forEach((cube, i) => {
-          const el = cells[i];
-          el.style.opacity = cube.reveal.toFixed(3);
-          el.style.visibility = cube.reveal < 0.02 ? "hidden" : "visible";
+        const p = scene2d(progress);
+        const set = (name: string, value: number) => stageEl.style.setProperty(name, value.toFixed(4));
+        set("--dim", p.dim);
+        set("--water", p.water);
+        set("--rays", p.rays);
+        set("--heading", p.heading);
+        set("--t", progress);
+        hero.style.setProperty("--lift", p.lift.toFixed(4));
+        cells.forEach((el, i) => {
+          const reveal = revealAt(i, progress);
+          el.style.opacity = scene ? reveal.toFixed(3) : String(p.heading);
+          el.style.pointerEvents = reveal > 0.6 ? "auto" : "none";
         });
-        if (Math.abs(lookTarget - look) > 0.002) request();
+        if (scene) {
+          scene.render(progress);
+          drawn = progress;
+        }
       };
       const request = () => {
         if (!frame) frame = requestAnimationFrame(paint);
       };
 
       const toStill = () => {
+        still = true;
         cancelAnimationFrame(frame);
         frame = 0;
         scene = null;
         trigger?.kill();
         trigger = null;
-        delete wrapEl.dataset.live;
+        delete html.dataset.dive;
+        stageEl.removeAttribute("style");
+        hero.style.removeProperty("--lift");
         cells.forEach((el) => el.removeAttribute("style"));
+        canvasEl.remove();
       };
 
-      const goLive = () => {
-        if (!scene || disposed) return;
-        wrapEl.dataset.live = "";
-        scene.setLayout(measure());
-        trigger = ScrollTrigger.create({
-          trigger: wrapEl,
-          start: "top 45%",
-          end: "bottom bottom",
-          onUpdate: (self) => {
-            progress = self.progress;
-            request();
-          },
-          onRefresh: (self) => {
-            progress = self.progress;
-            scene?.setLayout(measure());
-            request();
-          },
-        });
-        progress = trigger.progress;
+      const onUpdate = (self: ScrollTrigger) => {
+        if (progress < POUR_AT && self.progress >= POUR_AT && self.progress < 0.4) pour(1.5);
+        progress = self.progress;
         request();
       };
+      trigger = ScrollTrigger.create({
+        trigger: wrapEl,
+        start: "top top",
+        end: "bottom bottom",
+        onUpdate,
+        onRefresh: (self) => {
+          progress = self.progress;
+          scene?.setLayout(measure());
+          request();
+        },
+      });
+      progress = trigger.progress;
+      paint();
 
       const load = async () => {
         try {
           const { createSpillScene } = await import("./scene");
-          if (disposed) return;
+          if (disposed || still) return;
           const made = await createSpillScene(canvasEl, { maxDpr: 1.75 });
-          if (disposed) return made.destroy();
-          scene = made;
-          // Draw once off screen so the first scrolled frame has nothing left to compile.
+          if (disposed || still) return made.destroy();
           made.setLayout(measure());
-          made.render(0.4, 0);
-          let live = false;
-          watcher = new IntersectionObserver(
-            ([entry]) => {
-              visible = entry.isIntersecting;
-              // Only swap the still for the scene while it is still below the screen, never in view.
-              if (!live && stageEl.getBoundingClientRect().top >= window.innerHeight - 4) {
-                live = true;
-                goLive();
-              }
-              if (live && visible) request();
-            },
-            { threshold: [0, 0.01] },
-          );
-          watcher.observe(stageEl);
+          // Draw once so the first scrolled frame has nothing left to compile.
+          made.render(0.4);
+          scene = made;
+          if (drawn !== progress) request();
         } catch {
-          toStill();
+          if (!disposed) toStill();
         }
       };
 
-      const onMove = (e: PointerEvent) => {
-        if (!visible) return;
-        lookTarget = e.clientX / window.innerWidth - 0.5;
-        request();
+      const go = (top: number) => {
+        const lenis = getLenis();
+        if (lenis) lenis.scrollTo(top, { immediate: true });
+        else window.scrollTo({ top, behavior: "instant" });
+      };
+      // Keyboard focus must never land on something the scroll has hidden.
+      const onCardFocus = () => {
+        if (progress < 0.97 && trigger) go(trigger.end);
+      };
+      const onHeroFocus = () => {
+        if (progress > 0.05) go(0);
       };
       const onLost = (e: Event) => {
         e.preventDefault();
         if (!disposed) toStill();
       };
+      listEl.addEventListener("focusin", onCardFocus);
+      hero.addEventListener("focusin", onHeroFocus);
       canvasEl.addEventListener("webglcontextlost", onLost);
-      window.addEventListener("pointermove", onMove, { passive: true });
 
       let idleId = 0;
       const start = () => {
@@ -165,13 +217,12 @@ export function Spill() {
         disposed = true;
         window.removeEventListener("load", start);
         if ("cancelIdleCallback" in window) window.cancelIdleCallback(idleId);
-        window.removeEventListener("pointermove", onMove);
+        listEl.removeEventListener("focusin", onCardFocus);
+        hero.removeEventListener("focusin", onHeroFocus);
         canvasEl.removeEventListener("webglcontextlost", onLost);
-        watcher?.disconnect();
         const made = scene;
         toStill();
         made?.destroy();
-        canvasEl.remove();
       };
     });
     return () => mm.revert();
@@ -181,41 +232,33 @@ export function Spill() {
     <div ref={wrap} className={s.wrap}>
       <span id="work" className={s.anchor} tabIndex={-1} />
       <div ref={stage} className={s.stage}>
+        <div className={s.veil} aria-hidden="true" />
+        <div className={s.sea} aria-hidden="true">
+          <svg className={s.wave} viewBox="0 0 1440 90" preserveAspectRatio="none">
+            <path className={s.body} d="M0 48 C 150 14, 290 70, 470 46 S 760 12, 940 44 S 1250 78, 1440 34 V90 H0 Z" />
+            <path className={s.crest} d="M0 48 C 150 14, 290 70, 470 46 S 760 12, 940 44 S 1250 78, 1440 34" />
+          </svg>
+          <span className={s.rays} />
+          <span className={s.motes} />
+        </div>
         <div className={`wrap ${s.inner}`}>
           <div className={s.head}>
-            <div className={s.words}>
-              <h2 id="work-title" className="section-title">
-                Selected work
-              </h2>
-              <p>Seven projects. Each one opens with the screens, the stack and the decisions behind it.</p>
-            </div>
-            <Image
-              src="/images/tipped-glass.webp"
-              alt=""
-              width={1400}
-              height={380}
-              sizes="(min-width: 1024px) 640px, 92vw"
-              className={s.still}
-            />
+            <h2 id="work-title" className="section-title">
+              Selected work
+            </h2>
+            <p>Seven projects. Each one opens with the screens, the stack and the decisions behind it.</p>
           </div>
           <ul ref={list} className={s.cells}>
             {projects.map((project, i) => (
               <li key={project.slug} className={s.cell}>
-                <a href={`#project-${project.slug}`}>
+                <a href={`#project-${project.slug}`} style={{ clipPath: clip(shards[i]) }}>
+                  <svg className={s.edge} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                    <polygon className={s.facet} points="0,0 46,0 0,62" />
+                    <polygon className={s.facet} points="100,100 58,100 100,48" />
+                    <polygon className={s.rim} points={shards[i]} />
+                  </svg>
                   <span className={s.name}>{project.name}</span>
                   <span className={s.tag}>{project.tag}</span>
-                  <span className={s.peek} aria-hidden="true">
-                    {project.slug === "beary-ai" ? (
-                      <span className={s.bars}>
-                        <i style={{ width: "100%" }} />
-                        <i style={{ width: "40%" }} />
-                        <i style={{ width: "6%" }} />
-                      </span>
-                    ) : (
-                      <Image src={`/images/tiles/${project.slug}.webp`} alt="" width={320} height={400} loading="lazy" sizes="180px" />
-                    )}
-                  </span>
-                  <IceCube variant={i} className={s.cube} />
                 </a>
               </li>
             ))}

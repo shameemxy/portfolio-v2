@@ -2,40 +2,46 @@
  * Where everything is at a given scroll position. Pure functions of t (0 to 1), so scrolling back
  * replays the same path in reverse. Units are CSS pixels with y pointing up and 0,0 at the stage centre.
  */
-export type Cell = { x: number; y: number; w: number; h: number };
-export type Layout = {
-  w: number;
-  h: number;
-  /** Floor line, right edge of the glass zone and glass height, measured from the top left of the stage. */
-  floor: number;
-  right: number;
-  glass: number;
-  cells: Cell[];
-  /** Keeps landed cubes as cubes, for the still picture. */
-  hold?: boolean;
-};
+export type Box = { x: number; y: number; w: number; h: number };
+/** Boxes are measured from the top left of the stage, centre and size. */
+export type Layout = { w: number; h: number; hero: Box; cells: Box[] };
 export type Quat = [number, number, number, number];
-export type CubePose = { pos: number[]; rot: Quat; half: number[]; flat: number; wet: number; reveal: number };
+export type CubePose = { pos: number[]; rot: Quat; half: number[]; flat: number; alpha: number; reveal: number };
 export type Pose = {
-  glass: { pos: number[]; rot: Quat; k: number };
+  glass: { pos: number[]; rot: Quat; k: number; alpha: number };
   level: number;
   stream: { from: number[]; drop: number; reach: number; flow: number };
-  puddle: { right: number; left: number; amount: number };
-  floor: number;
   cubes: CubePose[];
 };
 
 /** Glass drawn at 256 tall and 74 in radius, scaled by k. */
 export const GLASS_H = 256;
 export const GLASS_R = 74;
-const CUBE = 21.5;
+export const POUR_AT = 0.17;
 
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (a: number, b: number, v: number) => {
+export const smooth = (a: number, b: number, v: number) => {
   const u = clamp((v - a) / (b - a));
   return u * u * (3 - 2 * u);
 };
+
+/** The parts of the dive that are plain page layers rather than WebGL. */
+export function scene2d(t: number) {
+  return {
+    /** Headline and markers lifting away. */
+    lift: smooth(0.01, 0.2, t),
+    /** The room going dark around the glass. */
+    dim: smooth(0.05, 0.22, t),
+    /** The waterline as a fraction of the stage height from its top. */
+    water: mix(1.06, -0.16, smooth(0.2, 0.5, t)),
+    rays: smooth(0.4, 0.6, t),
+    heading: smooth(0.66, 0.8, t),
+  };
+}
+
+export const flatten = (i: number, t: number) => smooth(0.66 + i * 0.028, 0.8 + i * 0.028, t);
+export const revealAt = (i: number, t: number) => smooth(0.72, 1, flatten(i, t));
 
 const axis = (x: number, y: number, z: number, angle: number): Quat => {
   const s = Math.sin(angle / 2);
@@ -47,16 +53,6 @@ const mul = (a: Quat, b: Quat): Quat => [
   a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
   a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
 ];
-const slerp = (a: Quat, b: Quat, t: number): Quat => {
-  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-  const s = d < 0 ? -1 : 1;
-  d = Math.min(1, d * s);
-  const th = Math.acos(d);
-  const n = Math.sin(th);
-  const wa = n < 1e-4 ? 1 - t : Math.sin((1 - t) * th) / n;
-  const wb = (n < 1e-4 ? t : Math.sin(t * th) / n) * s;
-  return [0, 1, 2, 3].map((i) => a[i] * wa + b[i] * wb) as Quat;
-};
 /** Row-major rotation matrix. */
 export const toMatrix = ([x, y, z, w]: Quat) => [
   1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
@@ -68,38 +64,28 @@ const rotate = (q: Quat, v: number[]) => {
   return [0, 3, 6].map((r) => m[r] * v[0] + m[r + 1] * v[1] + m[r + 2] * v[2]);
 };
 
-/** Resting places inside the standing glass (from its base), and each cube's own flight. First out lands farthest. */
+/** Each cube: where it rests in the glass, where it first sinks to (fractions of the stage) and how it tumbles. */
 const cubes = [
-  { at: [4, 176, 4], spin: [0.5, 0.7, 0.3], toss: 150, side: 52, turns: 2, yaw: 0.5, bounce: 50 },
-  { at: [-25, 129, 13], spin: [0.2, -0.4, 0.5], toss: 95, side: -46, turns: 2, yaw: -0.42, bounce: 34 },
-  { at: [24, 126, -14], spin: [-0.4, 0.3, 0.1], toss: 130, side: 66, turns: 2, yaw: 0.62, bounce: 44 },
-  { at: [-23, 80, -16], spin: [0.3, 0.2, -0.3], toss: 70, side: -34, turns: 1, yaw: 0.3, bounce: 30 },
-  { at: [25, 77, 12], spin: [0.1, -0.6, 0.2], toss: 90, side: 44, turns: 1, yaw: -0.55, bounce: 36 },
-  { at: [-22, 31, 11], spin: [-0.2, 0.5, 0.1], toss: 48, side: -52, turns: 1, yaw: 0.45, bounce: 22 },
-  { at: [25, 29, -12], spin: [0.2, 0.1, -0.1], toss: 34, side: 30, turns: 1, yaw: -0.35, bounce: 16 },
+  { at: [4, 176, 4], sink: [-0.2, -0.24], turn: [1.2, 1.9, 0.6], rest: [0.5, 0.75] },
+  { at: [-25, 129, 13], sink: [-0.02, -0.31], turn: [-0.8, 1.4, 1.1], rest: [0.42, -0.6] },
+  { at: [24, 126, -14], sink: [0.11, -0.17], turn: [1.5, -1.0, 0.4], rest: [0.6, 0.45] },
+  { at: [-23, 80, -16], sink: [-0.13, -0.05], turn: [0.7, -1.7, -0.9], rest: [0.35, -0.85] },
+  { at: [25, 77, 12], sink: [0.2, -0.33], turn: [-1.3, 0.9, -0.5], rest: [0.55, 0.6] },
+  { at: [-22, 31, 11], sink: [0.04, -0.1], turn: [1.0, 1.1, -1.2], rest: [0.45, -0.4] },
+  { at: [25, 29, -12], sink: [0.26, -0.08], turn: [-1.1, -1.3, 0.8], rest: [0.5, 0.9] },
 ];
 
-const release = (i: number) => 0.3 + i * 0.035;
-const flight = (i: number) => 0.35 - i * 0.021;
-
-function tilt(t: number) {
-  const k = clamp((t - 0.02) / 0.4);
-  const fall = (Math.PI / 2) * k * k * (0.72 + 0.28 * k);
-  const settle = clamp((t - 0.42) / 0.09);
-  return fall - Math.sin(settle * Math.PI) * 0.055 * (1 - settle * 0.4);
-}
-
 function glassAt(l: Layout, t: number) {
-  const k = l.glass / GLASS_H;
-  const a = tilt(t);
-  const floor = l.h / 2 - l.floor;
-  const half = (GLASS_H / 2) * k;
-  const r = GLASS_R * k;
-  const lean = a / (Math.PI / 2);
-  // On a wet surface the centre drops almost straight down while the base slides out.
-  const x = l.right - l.w / 2 - (r * Math.cos(a) + half * Math.sin(a));
-  const rot = mul(axis(0, 1, 0, 0.36 * lean), axis(0, 0, 1, a));
-  return { a, k, floor, half, r, pos: [x, floor + half * Math.cos(a) + r * Math.sin(a), 0], rot };
+  const k0 = l.hero.h / GLASS_H;
+  const go = smooth(0.08, 0.3, t);
+  const leave = smooth(0.34, 0.48, t);
+  const k = k0 * mix(1, 0.9, go);
+  const x = l.hero.x - l.w / 2 - go * l.w * 0.1;
+  const y = l.h / 2 - l.hero.y + go * l.h * 0.11 + leave * l.h * 0.16;
+  // It tips to the left and keeps going until it is past level.
+  const tip = smooth(0.09, 0.3, t) * 1.86;
+  const rot = mul(axis(0, 1, 0, -0.3 * go), axis(0, 0, 1, tip));
+  return { k, pos: [x, y, 0], rot, tip, alpha: smooth(0.05, 0.1, t) * (1 - leave) };
 }
 
 const inGlass = (g: ReturnType<typeof glassAt>, v: number[]) => {
@@ -109,79 +95,64 @@ const inGlass = (g: ReturnType<typeof glassAt>, v: number[]) => {
 
 export function poseAt(l: Layout, t: number): Pose {
   const g = glassAt(l, t);
-  const { floor, k } = g;
-  const cubeHalf = CUBE * k;
-
-  const lip = Math.cos(g.a) * g.half - Math.sin(g.a) * 62 * k;
-  const level = g.pos[1] + Math.max(-47 * k, Math.min(61 * k, lip - 2 * k));
+  const { k } = g;
   const from = inGlass(g, [-62, GLASS_H - 3, 0]);
-
-  const right = g.pos[0] - g.half + 46 * k;
-  const last = l.cells[0];
-  const left = last.x - last.w / 2 - l.w / 2 + 26;
+  // The surface stays level with the world while the glass turns, and runs out through the lip.
+  const lip = from[1] - g.pos[1];
+  const drained = smooth(0.16, 0.38, t);
+  const level = g.pos[1] + mix(Math.min(62 * k, lip + 2 * k), -70 * k, drained);
+  const big = Math.min(l.h * 0.075, l.w * 0.05);
 
   return {
-    glass: { pos: g.pos, rot: g.rot, k },
+    glass: { pos: g.pos, rot: g.rot, k, alpha: g.alpha },
     level,
-    floor,
     stream: {
       from,
-      drop: Math.max(1, from[1] - floor),
-      reach: 34 * k + Math.sin(g.a) * 46 * k,
-      flow: smooth(0.55, 0.85, g.a) * (1 - smooth(0.4, 0.47, t)),
+      drop: Math.max(1, from[1] + l.h / 2),
+      reach: 26 * k + Math.sin(g.tip) * 34 * k,
+      flow: smooth(POUR_AT, POUR_AT + 0.05, t) * (1 - smooth(0.34, 0.42, t)),
     },
-    puddle: { right, left, amount: smooth(0.265, 0.72, t) },
     cubes: l.cells.map((cell, i) => {
       const c = cubes[i];
-      const start = release(i);
-      const own = mul(mul(axis(0, 1, 0, c.spin[1]), axis(0, 0, 1, c.spin[2])), axis(1, 0, 0, c.spin[0]));
+      const start = POUR_AT + i * 0.02;
+      const g0 = glassAt(l, Math.min(t, start));
+      const slide = smooth(start - 0.08, start, t);
+      const inside = inGlass(g0, c.at.map((v, n) => mix(v, [0, GLASS_H + 10, 0][n], slide * slide)));
+
+      const u = clamp((t - start) / (0.44 - start * 0.4));
+      const sink = [c.sink[0] * l.w, c.sink[1] * l.h, ((i % 3) - 1) * 70];
+      const grid = smooth(0.46 + i * 0.012, 0.66 + i * 0.012, t);
       const cellX = cell.x - l.w / 2;
-      const slide = smooth(start - 0.085, start, t);
-      const mouth = [c.at[0] * 0.35, GLASS_H + 14, c.at[2] * 0.4];
+      const cellY = l.h / 2 - cell.y;
+      const grow = flatten(i, t);
 
-      if (t <= start) {
-        const local = c.at.map((v, n) => mix(v, mouth[n], slide * slide));
-        return { pos: inGlass(g, local), rot: mul(g.rot, own), half: [cubeHalf, cubeHalf, cubeHalf], flat: 0, wet: 1 - slide * 0.5, reveal: 0 };
-      }
+      // Out of the glass: across steadily, down faster and faster, then braked by the water.
+      const fall = u < 0.55 ? (u / 0.55) ** 2 * 0.8 : 0.8 + 0.2 * (1 - (1 - (u - 0.55) / 0.45) ** 2);
+      let pos = [mix(inside[0], sink[0], u), mix(inside[1], sink[1], fall), mix(inside[2], sink[2], u)];
+      const bob = Math.sin(t * 17 + i * 1.9) * l.h * 0.012 * (1 - grow);
+      pos = [mix(pos[0], cellX, grid), mix(pos[1], cellY, grid) + bob * u, mix(pos[2], 0, grid)];
 
-      const g0 = glassAt(l, start);
-      const p0 = inGlass(g0, mouth);
-      const q0 = mul(g0.rot, own);
-      const u = clamp((t - start) / flight(i));
-      const along = 1 - (1 - u) ** 1.75;
-      const rest = axis(0, 1, 0, c.yaw);
-      let rot = mul(axis(0, 0, 1, Math.PI * 2 * c.turns * along), slerp(q0, rest, along));
+      const small = 23 * k;
+      const size = mix(small, big, smooth(0, 0.8, u));
+      // Tumbles with the scroll, eases into a three-quarter view, then squares up as it flattens.
+      const spin = smooth(start, 0.7, t);
+      const loose = mul(mul(axis(0, 1, 0, c.turn[1] * 3 * spin), axis(1, 0, 0, c.turn[0] * 2 * spin)), axis(0, 0, 1, c.turn[2] * 2 * spin));
+      const posed = mul(axis(1, 0, 0, c.rest[0]), axis(0, 1, 0, c.rest[1]));
+      const settle = smooth(0.52, 0.68, t);
+      const blend = (a: Quat, b: Quat, m: number): Quat => {
+        const sign = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1;
+        const q = a.map((v, n) => mix(v, b[n] * sign, m));
+        const len = Math.hypot(...q) || 1;
+        return q.map((v) => v / len) as Quat;
+      };
+      let rot = blend(t < start ? mul(g0.rot, loose) : blend(g0.rot, loose, smooth(0, 0.35, u)), posed, settle);
+      rot = blend(rot, [0, 0, 0, 1], smooth(0, 0.65, grow));
+      const half = [mix(size, cell.w / 2, grow), mix(size, cell.h / 2, grow), mix(size, 3, grow)];
+      pos[2] -= mix(0, half[2], grow);
 
-      // First arc from the rim, then two shorter hops.
-      let lift = 0;
-      const first = 0.52;
-      const second = 0.82;
-      const m0 = toMatrix(rot);
-      const reach = cubeHalf * (Math.abs(m0[3]) + Math.abs(m0[4]) + Math.abs(m0[5]));
-      if (u < first) {
-        const s = u / first;
-        const h0 = p0[1] - floor - cubeHalf;
-        const v0 = c.toss * k;
-        lift = h0 + v0 * s - (h0 + v0) * s * s;
-      } else if (u < second) {
-        const s = (u - first) / (second - first);
-        lift = c.bounce * k * 4 * s * (1 - s);
-      } else {
-        const s = (u - second) / (1 - second);
-        lift = c.bounce * 0.24 * k * 4 * s * (1 - s);
-      }
-      const touch = u < first ? mix(cubeHalf, reach, smooth(0.2, 0.95, u / first)) : reach;
-      let pos = [mix(p0[0], cellX, along), floor + touch + lift, p0[2] * (1 - along) + Math.sin(along * Math.PI) * c.side * k + (l.hold ? c.side * 1.15 * k * along : 0)];
-      let half = [cubeHalf, cubeHalf, cubeHalf];
-
-      const land = start + flight(i);
-      const grow = l.hold ? 0 : smooth(land + 0.004, land + 0.12, t);
-      if (grow > 0) {
-        rot = axis(0, 1, 0, c.yaw * (1 - smooth(0, 0.7, grow)));
-        half = [mix(cubeHalf, cell.w / 2, grow), mix(cubeHalf, cell.h / 2, grow), mix(cubeHalf, 2, grow)];
-        pos = [cellX, mix(floor + cubeHalf, l.h / 2 - cell.y, grow), -mix(0, half[2], grow)];
-      }
-      return { pos, rot, half, flat: smooth(0.25, 0.95, grow), wet: 0.5 * (1 - along) ** 2, reveal: smooth(0.86, 1, grow) };
+      const reveal = revealAt(i, t);
+      const alpha = (t < start ? g.alpha : smooth(0.05, 0.1, t)) * (1 - reveal);
+      return { pos, rot, half, flat: smooth(0.2, 0.95, grow), alpha, reveal };
     }),
   };
 }
